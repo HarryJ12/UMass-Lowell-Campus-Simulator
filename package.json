@@ -1,0 +1,23 @@
+{
+  "name": "umass-lowell-campus-simulator",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.16.0"
+  },
+  "scripts": {
+    "dev": "npm run build && node server/local.mjs",
+    "build": "node scripts/build.mjs && node scripts/verify.mjs",
+    "test": "npm run build && node tests/walks.mjs && node tests/shared.mjs",
+    "test:controls": "node tests/controls.mjs",
+    "test:multiplayer": "node tests/multiplayer.mjs",
+    "format": "prettier --write client/src client/*.css scripts api server/*.mjs tests/*.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0",
+    "prettier": "^3.10.3"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.18.0"
+  }
+}

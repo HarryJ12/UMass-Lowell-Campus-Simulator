@@ -1,0 +1,45 @@
+@font-face {
+  font-family: Barlow;
+  src: url('./vendor/barlow-500.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: Barlow;
+  src: url('./vendor/barlow-600.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: Barlow;
+  src: url('./vendor/barlow-700.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: Barlow;
+  src: url('./vendor/barlow-900.woff2') format('woff2');
+  font-weight: 900;
+  font-display: swap;
+}
+:root {
+  font-family: Barlow, Arial, sans-serif;
+  font-synthesis: none;
+}
+button,
+input,
+textarea,
+select,
+option,
+optgroup,
+output,
+kbd,
+code,
+pre,
+samp {
+  font-family: inherit;
+}
+input::placeholder,
+input::-webkit-datetime-edit {
+  font: inherit;
+}

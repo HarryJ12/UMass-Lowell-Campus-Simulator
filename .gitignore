@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.vercel/
+.env*
+*.sqlite*
+.DS_Store
+test-results/
+*.log

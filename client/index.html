@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c2240">
+<link rel="icon" href="./river-hawks.svg">
+<link rel="preload" href="./vendor/barlow-900.woff2" as="font" type="font/woff2" crossorigin>
+<title>UMass Lowell Campus Simulator</title>
+<meta name="description" content="Explore UMass Lowell on foot, by bike, scooter, jetpack or campus shuttle in an unofficial 3D River Hawk adventure.">
+<link rel="stylesheet" href="./game.css">
+<script type="importmap">{}</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></symbol>
+<symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-1a8 6 0 0 1 16 0v1Z"/></symbol>
+<symbol id="fold" viewBox="0 0 24 24"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3Zm7-3v17m6-14v17"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M5 3v18l15-9Z" fill="currentColor" stroke-linejoin="round"/></symbol>
+<symbol id="settingsMark" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+<symbol id="homeMark" viewBox="0 0 24 24"><path d="m2 11 10-8 10 8M5 9v11h5v-6h4v6h5V9"/></symbol>
+<symbol id="backMark" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+<symbol id="confirmMark" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+<symbol id="locateMark" viewBox="0 0 24 24"><path d="M12 2v3m10 7h-3M12 22v-3M2 12h3"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+</svg>
+<canvas id="view" aria-label="3D view of the Lowell campus"></canvas>
+<div id="home" hidden>
+ <div class="brand"><img src="./river-hawks.svg" alt="UMass Lowell River Hawks"></div>
+ <div class="hero">
+  <h1><span class="school">UMass Lowell</span> <span class="sub">Campus Simulator</span></h1>
+  <div class="actions"><button class="primary" id="start"><svg aria-hidden="true"><use href="#play"/></svg><span>Play</span></button>
+  <button data-open="closet"><svg aria-hidden="true"><use href="#person"/></svg><span>Edit character</span></button></div>
+ </div>
+ <div id="caption"><svg><use href="#pin"/></svg><span>East Campus<small>Lowell, Massachusetts</small></span></div>
+</div>
+<section id="hud" hidden>
+ <div class="tripInfo">
+   <div id="lowellClock"><time id="hudTime"></time><span id="hudDate"></span><span id="online"></span></div>
+   <div id="shuttleRoute" role="status" hidden></div>
+ </div>
+ <div class="top"><button id="pause" class="icon" aria-label="Menu" title="Menu (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14m8-14v14"/></svg></button></div>
+ <div id="goalToast" role="status" hidden></div>
+ <div id="trickToast" role="status" aria-atomic="true" hidden><span id="trickName"></span><strong id="trickCount"></strong></div>
+ <div id="splash" hidden aria-hidden="true"></div>
+ <div class="locator"><button data-open="atlas" id="radar" aria-label="Open Campus Map"><canvas id="mini" width="300" height="300"></canvas><b>N</b></button><span id="place"></span></div>
+ <div id="modes" role="group" aria-label="Movement">
+  <div class="vehicles">
+   <button data-mode="Walk" aria-label="Walk" title="Walk" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="14" cy="4" r="2"/><path d="m5 13 2-4 5-2 3 5 4 1M12 7l-2 7 5 3 1 5m-6-8-1 4-4 4"/></svg></button>
+   <button data-mode="Bike" aria-label="Bike" title="Bike (B)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.3" cy="16.5" r="3.85"/><circle cx="18.7" cy="16.5" r="3.85"/><path d="m5.3 16.5 4.2-7.6 3 7.6H5.3m7.2 0 3.6-8.2-6.6.6L8.4 6M6.7 6h3.5m3.6-2h1.6l3.3 12.5"/></svg></button>
+   <button data-mode="Scooter" aria-label="Scooter" title="Scooter (R)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="4.5" cy="18" r="2.6"/><circle cx="19.5" cy="18" r="2.6"/><path d="M4.5 18h8.1l5.2-6M19.5 18 16 4h-4M8.7 14a5 5 0 0 0-6.6-1.2"/></svg></button>
+   <button data-mode="Jetpack" aria-label="Jetpack" title="Jetpack (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14V6a3.25 3.25 0 0 1 6.5 0v8Zm11.5 0V6A3.25 3.25 0 0 1 21 6v8ZM9.5 6H14.5M9.5 12h5M4.6 17h3.3m8.2 0h3.3M6.25 20v1.5m11.5-1.5v1.5"/></svg></button>
+  </div>
+  <div id="jumps">
+   <button id="jump" aria-label="Jump" title="Jump (Space)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17V4m-6 6 6-6 6 6M5 21h14"/></svg></button>
+  </div>
+  <div id="thrust" hidden>
+   <button id="down" aria-label="Descend" title="Descend (Q)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg></button>
+   <button id="up" aria-label="Rise" title="Rise (Space)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-6 6 6-6 6 6"/></svg></button>
+  </div>
+ </div>
+ <div id="stick"><i></i></div>
+ <button id="board" hidden></button>
+ <button id="exitNow" hidden>Exit now</button>
+</section>
+<div id="overlay" hidden>
+ <section id="pauseMenu" class="panel" hidden>
+ <h2>Menu</h2>
+ <button class="primary" data-back><svg aria-hidden="true"><use href="#play"/></svg>Resume</button>
+ <button data-open="closet"><svg aria-hidden="true"><use href="#person"/></svg>Edit character</button>
+ <button data-open="settings"><svg aria-hidden="true"><use href="#settingsMark"/></svg>Settings</button>
+ <button id="fullscreen"><svg aria-hidden="true"><use href="#expand"/></svg><span>Enter fullscreen</span></button>
+ <button id="menu"><svg aria-hidden="true"><use href="#homeMark"/></svg>Title screen</button>
+ <p id="menuStatus" role="status" hidden></p>
+ </section>
+ <section id="settings" class="panel" hidden>
+ <h2>Settings</h2>
+ <div class="conditions">
+ <label>Lighting<select id="light"><option>Golden hour</option><option>Day</option><option>Night</option><option>Blue hour</option><option>Sunrise</option><option>Current time</option></select></label>
+ <label><span>Date<small id="weekday"></small></span><input type="date" id="date"></label>
+ <label>Lowell time<input type="time" id="clock"></label>
+ <label>Season<select id="season"><option value="0">Autumn</option><option value="1">Summer</option><option value="2">Spring</option><option value="3">Winter</option></select></label>
+ <label>Weather<select id="weather"><option value="0">Clear</option><option value="1">Fog</option><option value="2">Rain</option><option value="3">Snow</option><option value="4">Light snow</option><option value="5">Cloudy</option><option value="6">Drizzle</option></select></label>
+ <label>Wind<input id="wind" type="range" min="0" max="3" step=".1"></label>
+ </div>
+ <label>Camera<select id="camera"><option>Follow</option><option>Wide</option><option>First person</option></select></label>
+ <div class="guide">
+ <h3>Controls</h3>
+ <dl class="keyGuide">
+  <dt>Move</dt><dd><kbd>WASD</kbd> or arrow keys. Hold <kbd>Shift</kbd> to sprint.</dd>
+  <dt>Ride</dt><dd><kbd>B</kbd> Bike <kbd>R</kbd> Scooter <kbd>F</kbd> Jetpack</dd>
+  <dt>Jump</dt><dd><kbd>Space</kbd> Press again in the air for tricks on a bike or scooter.</dd>
+  <dt>Fly</dt><dd><kbd>Space</kbd> Rise <kbd>Q</kbd> Descend</dd>
+  <dt>More</dt><dd><kbd>M</kbd> Map <kbd>E</kbd> Shuttle <kbd>Esc</kbd> Menu</dd>
+ </dl>
+ <dl class="touchGuide">
+  <dt>Move</dt><dd>Drag the joystick. Push it to the edge to sprint.</dd>
+  <dt>Look</dt><dd>Swipe anywhere outside the controls.</dd>
+  <dt>Tricks</dt><dd>On a bike or scooter, tap Jump again in the air.</dd>
+  <dt>Fly</dt><dd>Hold the arrows to rise or descend. Tap Walk to drop.</dd>
+  <dt>Map</dt><dd>Tap the minimap to choose a destination.</dd>
+ </dl>
+ </div>
+ <button class="primary" data-back><svg aria-hidden="true"><use href="#backMark"/></svg>Back to Menu</button>
+ </section>
+ <section id="closet" class="panel" hidden><h2>Edit character</h2>
+ <div id="preview"></div>
+ <div class="choices" role="group" aria-label="Gender"><button data-gender="man">Man</button><button data-gender="woman">Woman</button></div>
+ <label>Outfit<select id="outfit"><option value="hoodie">Hoodie</option><option value="jacket">Varsity jacket</option></select></label>
+ <div id="colors"></div>
+ <label>Campus cap<input id="cap" type="checkbox"></label>
+ <button class="primary" data-back><svg aria-hidden="true"><use href="#confirmMark"/></svg>Done</button></section>
+ <section id="atlas" class="panel" hidden>
+ <h2>Campus Map</h2>
+ <div id="directory"><input type="search" placeholder="Building, code or street address" aria-label="Search by building, code or street address" id="search" autocomplete="off"><div id="matches" aria-live="polite"></div></div>
+ <div class="split"><div><div id="navigation" role="group" aria-label="Map controls"><select id="district" aria-label="Campus"><option>All</option><option>North</option><option>East</option><option>South</option></select><button id="out" aria-label="Zoom out">−</button><button id="in" aria-label="Zoom in">+</button><button id="locate"><svg aria-hidden="true"><use href="#locateMark"/></svg>Find Me</button><button id="transit" aria-pressed="true">Shuttles<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5 11-11"/></svg></button></div><div class="mapFrame"><canvas width="1200" height="1200" id="map" aria-label="Lowell campus and shuttle lines"></canvas>
+ <div id="mapPrompt" role="group" aria-label="Confirm destination" hidden><strong>Go here?</strong><button id="cancelPin">Cancel</button><button id="goPin" class="primary">Go</button></div>
+ </div><p role="status" id="mapStatus"></p><footer><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> &nbsp; · &nbsp; <a href="https://open-meteo.com/en/docs/elevation-api" target="_blank" rel="noopener">Open-Meteo · Copernicus GLO-90</a> · USGS 3DEP · MassGIS</footer></div>
+ <div class="options"><div id="destinations"></div><h3>Shuttle routes</h3><div id="routes"></div>
+ </div></div>
+ </section>
+</div>
+<div id="loading">
+ <video id="campusLoop" muted autoplay loop playsinline aria-hidden="true" disablepictureinpicture poster="./media/campus-start.jpg?v=1080">
+  <source media="(orientation: portrait) and (prefers-reduced-motion: no-preference)" src="./media/campus-portrait.mp4?v=1080" type="video/mp4">
+  <source media="(prefers-reduced-motion: no-preference)" src="./media/campus-wide.mp4?v=1080" type="video/mp4">
+ </video>
+ <div class="loadInfo">
+  <div class="loadHeading" aria-hidden="true">
+   <span class="loadWord">LOADING<span class="loadDots"><i></i><i></i><i></i></span></span>
+   <span id="percent">0%</span>
+  </div>
+  <div class="loadTrack" role="progressbar" aria-label="Loading campus" aria-valuenow="0"><i id="bar"></i></div>
+  <span id="status" role="status">Preparing campus</span>
+  <button id="retry" class="primary" hidden>Try again</button>
+ </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body></html>
