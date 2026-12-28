@@ -2,6 +2,10 @@
 
 **[Play in the browser](https://ulowellsimulator.vercel.app)**
 
+https://github.com/user-attachments/assets/38b33e84-ae6f-4e94-9488-6187923c7a20
+
+[Watch the trailer on YouTube](https://www.youtube.com/watch?v=-7TWH3uxR-A)
+
 Explore UMass Lowell’s North, East, and South campuses with friends in a 3D multiplayer game built on a 1:1 street map. Customize your character, ride the shuttle across Lowell, or take a jetpack up to the rooftops. On the way down, try a BMX backflip, land a scooter tailwhip, or grind a rail across the river.
 
 Lowell is built with the same toolkit as [Stanford Simulator](https://stanfordsimulator.com/). Explore Stanford or pick another school on the [campus simulator globe](https://stanfordsimulator.com/world/).
