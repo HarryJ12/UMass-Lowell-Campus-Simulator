@@ -39,6 +39,10 @@ export function pieces() {
 
 const cloth = solidMaterial()
 cloth.defines.STUDENT = 1
+// Apply once at the feet of each world rig, including any attached gear.
+// The character editor displays the original model in its own camera.
+export const characterScale = 0.7
+
 export function student(style) {
   const root = new T.Group(),
     torso = new T.Group(),
@@ -171,7 +175,8 @@ export function student(style) {
       for (let i = 0; i < v.length; i += 3)
         low = Math.min(low, v[i] * m[1] + v[i + 1] * m[5] + v[i + 2] * m[9] + m[13])
     })
-    pivot.position.y += floor - low + 0.003
+    // Convert the world-space contact correction back to local rig units.
+    pivot.position.y += (floor - low + 0.003) / pivot.parent.matrixWorld.elements[5]
     // Keep the contact shadow on the turf while the body folds over it.
     shadow.visible = true
     shadow.position.set(0, 0.014 - pivot.position.y, 0)

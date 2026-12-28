@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { student, cycle, jetpack } from './rider.js'
+import { characterScale, student, cycle, jetpack } from './rider.js'
 import { pose, rollDuration } from './stunts.js'
 
 const random = () =>
@@ -35,6 +35,7 @@ function avatar(scene, style) {
     pivot = new T.Group(),
     body = new T.Group()
   rig.name = 'Online player'
+  rig.scale.setScalar(characterScale)
   rig.add(pivot)
   pivot.add(body)
   body.position.y = -0.91
@@ -114,7 +115,10 @@ function avatar(scene, style) {
       pack.root.visible = mode === 3
       if (mode === 3) pack.thrust(dt, pace, 0)
       if (mode === 1 || mode === 2)
-        (bike.visible ? bike : scooter).roll(moved - rig.position.distanceTo(to), phase)
+        (bike.visible ? bike : scooter).roll(
+          (moved - rig.position.distanceTo(to)) / characterScale,
+          phase,
+        )
       pose(st, pivot, bike, scooter)
       model.animate(st, pace, dt)
     },

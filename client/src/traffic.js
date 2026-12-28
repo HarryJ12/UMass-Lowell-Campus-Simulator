@@ -1,5 +1,5 @@
 import { roadClearance } from './curbs.js'
-import { student, cycle } from './rider.js'
+import { characterScale, student, cycle } from './rider.js'
 import { inside, rng, toPts } from './geom.js'
 import { fieldFloor } from './eastWalks.js'
 import { olsenFloor } from './olsenWalk.js'
@@ -7,7 +7,9 @@ import { millFloor } from './villageWalk.js'
 import { tongFloor } from './northSteps.js'
 import { plazaFloor } from './southWalks.js'
 
-const radius = (mode) => (mode === 'Bike' ? 0.84 : mode === 'Scooter' ? 0.61 : 0.36)
+// Keep a little space between walkers while matching mounted contact to the wheels.
+const radius = (mode, scale = characterScale) =>
+  mode === 'Bike' ? 0.84 * scale : mode === 'Scooter' ? 0.61 * scale : 0.36
 
 // Circle against the rotated shuttle body. Local -Z is the windshield.
 // Return the outward normal and correction, including starts inside a bus.
@@ -116,14 +118,14 @@ export function traffic(scene, data, buildings, heightAt, allowed, lines, cars =
     })
     scene.add(actor.root)
     actor.root.visible = false
-    actor.root.scale.setScalar(0.89 + random() * 0.14)
+    actor.root.scale.setScalar(characterScale * (0.89 + random() * 0.14))
     actor.mode = mode
     if (actor.mode !== 'Walk') {
       actor.vehicle = cycle(actor.mode === 'Bike')
       actor.root.rotation.order = 'YXZ'
       actor.root.add(actor.vehicle)
     }
-    actor.radius = actor.vehicle ? radius(actor.mode) * actor.root.scale.x : 0.34
+    actor.radius = actor.vehicle ? radius(actor.mode, actor.root.scale.x) : 0.34
     return actor
   })
   function free(x, z) {
@@ -243,7 +245,7 @@ export function traffic(scene, data, buildings, heightAt, allowed, lines, cars =
         pace = step ? 0.75 : Math.abs(shift - person.shift) > 0.01 ? 0.5 : 0
         person.d = d
         person.shift = shift
-        person.phase = (person.phase + (person.vehicle ? step / 6.1 : pace * dt)) % 1
+        person.phase = (person.phase + (person.vehicle ? step / 6.1 : pace * dt) / root.scale.x) % 1
         person.vehicle?.roll(step / root.scale.x, person.phase)
         root.position.set(x, y, z)
         root.visible = true
@@ -256,11 +258,13 @@ export function traffic(scene, data, buildings, heightAt, allowed, lines, cars =
       const turn = bearing - root.rotation.y
       root.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 13)
       if (person.vehicle) {
-        const a = 0.5 * Math.sin(root.rotation.y),
-          b = 0.5 * Math.cos(root.rotation.y)
-        const slope = Math.atan(
+        const wheelbase = root.scale.x,
+          a = wheelbase * 0.5 * Math.sin(root.rotation.y),
+          b = wheelbase * 0.5 * Math.cos(root.rotation.y)
+        const slope = Math.atan2(
           floor(root.position.x - a, root.position.z - b) -
             floor(root.position.x + a, root.position.z + b),
+          wheelbase,
         )
         root.rotation.x += (slope - root.rotation.x) * Math.min(1, dt * 14)
       }
@@ -310,7 +314,11 @@ export function traffic(scene, data, buildings, heightAt, allowed, lines, cars =
         x = pos.x - q.x,
         z = pos.z - q.z,
         d = Math.hypot(x, z)
-      if (d >= r + actor.radius || Math.abs(pos.y - q.y) > 1.72) continue
+      if (
+        d >= r + actor.radius ||
+        Math.abs(pos.y - q.y) > 1.72 * (pos.y > q.y ? actor.root.scale.y : characterScale)
+      )
+        continue
       yieldToPlayer(actor, pos)
       separate(
         d ? x / d : actor.route.dz,

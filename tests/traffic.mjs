@@ -13,6 +13,9 @@ export function checkTraffic({ T, createPlayer, city, lines }) {
     dt = 1 / 60
   const paths = Array.from({ length: 12 }, (_, i) => ({ k: 'path', p: [i * 15, 0, i * 15, 60] }))
   const crowd = traffic(scene, { paths }, buildings, heightAt, allowed, [{ bus }])
+  for (const actor of crowd.people) {
+    assert(actor.root.scale.y >= 0.89 * 0.7 && actor.root.scale.y <= 1.03 * 0.7)
+  }
   const { state, pos } = player
   let hits = []
   Object.assign(state, {
@@ -129,7 +132,10 @@ export function checkTraffic({ T, createPlayer, city, lines }) {
     }
     assert(distance > 9 && Math.abs(wheel.rotation.x - start) > 15)
     const probe = p.clone()
-    probe.z += actor.direction * 0.8
+    // Check both sides of the contact boundary for each rider's actual size.
+    probe.z += actor.direction * (actor.radius + 0.37)
+    assert.equal(mixed.resolve(probe, new T.Vector3(), 'Walk'), null)
+    probe.z -= actor.direction * 0.02
     assert.equal(mixed.resolve(probe, new T.Vector3(), 'Walk'), 'person')
     assert(probe.distanceTo(p) >= actor.radius + 0.359 && actor.pause > 0)
   }

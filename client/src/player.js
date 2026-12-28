@@ -13,7 +13,7 @@ import { followRail } from './grinds.js'
 import * as THREE from 'three'
 import { roofHeight } from './roofs.js'
 import { onCampus } from './campus.js'
-import { student, cycle, jetpack } from './rider.js'
+import { characterScale, student, cycle, jetpack } from './rider.js'
 import { inside, closest } from './geom.js'
 
 const BIKE_SPEED = 13,
@@ -23,7 +23,7 @@ const R = 0.35,
   SPRINT = 9,
   STRIDE = 1.5,
   DIST = 4.5,
-  EYE = 1.55
+  EYE = 1.55 * characterScale
 
 export function createPlayer({ camera, dom, heightAt, buildings, field }) {
   const pos = new THREE.Vector3(0, heightAt(0, 0), 0)
@@ -44,6 +44,7 @@ export function createPlayer({ camera, dom, heightAt, buildings, field }) {
     body = new THREE.Group()
   pivotRig.position.y = 0.91
   body.position.y = -0.91
+  rig.scale.setScalar(characterScale)
   rig.add(pivotRig)
   pivotRig.add(body)
   const bike = cycle(true),
@@ -567,21 +568,24 @@ export function createPlayer({ camera, dom, heightAt, buildings, field }) {
     pose(st, pivotRig, bike, scooter)
     // step phase by distance: one full cycle per two strides
     const moved = Math.hypot(pos.x - x0, pos.z - z0)
+    const localDistance = moved / characterScale
     st.phase =
-      (st.phase + moved / (st.mode === 'Bike' ? 6.1 : STRIDE * (st.sprint ? 1.6 : 1) * 2)) % 1
+      (st.phase + localDistance / (st.mode === 'Bike' ? 6.1 : STRIDE * (st.sprint ? 1.6 : 1) * 2)) %
+      1
     rig.position.copy(pos)
     rig.rotation.y = st.yaw
     pack.root.visible = st.mode === 'Jetpack'
     bike.visible = st.mode === 'Bike'
     scooter.visible = st.mode === 'Scooter'
     const ride = bike.visible || scooter.visible
-    if (ride) (bike.visible ? bike : scooter).roll(moved, st.phase)
-    const dx = 0.52 * Math.sin(st.yaw),
-      dz = 0.52 * Math.cos(st.yaw)
+    if (ride) (bike.visible ? bike : scooter).roll(localDistance, st.phase)
+    const wheelbase = 1.04 * characterScale,
+      dx = wheelbase * 0.5 * Math.sin(st.yaw),
+      dz = wheelbase * 0.5 * Math.cos(st.yaw)
     const slope = rail
       ? Math.atan(rail.slope)
       : ride && st.ground && !st.elevated
-        ? Math.atan2(heightAt(pos.x - dx, pos.z - dz) - heightAt(pos.x + dx, pos.z + dz), 1.04)
+        ? Math.atan2(heightAt(pos.x - dx, pos.z - dz) - heightAt(pos.x + dx, pos.z + dz), wheelbase)
         : 0
     rig.rotation.order = 'YXZ'
     rig.rotation.z +=

@@ -215,6 +215,19 @@ const craft = createPlayer({
 const suit = { coat: '#1664d9', hair: '#432d28', skin: '#c67d53', hat: true }
 craft.dress(suit)
 Object.assign(craft.state, { running: true, allowed: () => true })
+craft.go(-550, -500)
+craft.update(1 / 60)
+// Measure only visible meshes so hidden jetpack and bike parts cannot change the result.
+const bounds = new T.Box3()
+craft.rig.updateMatrixWorld(true)
+craft.rig.traverseVisible((obj) => {
+  if (obj.isMesh && obj.geometry.attributes.color) bounds.expandByObject(obj, true)
+})
+const { car } = await import('../dist/src/parking.js')
+const sedan = new T.Box3().setFromObject(car('#ad3333', false), true)
+assert.equal(craft.rig.scale.y, 0.7)
+assert(Math.abs(bounds.min.y) < 0.04 && bounds.max.y < sedan.max.y)
+console.log('Standing height and sedan roof', bounds.max.y.toFixed(2), sedan.max.y.toFixed(2))
 function run(mode, code, shift = false) {
   craft.clear()
   craft.go(-550, -500)

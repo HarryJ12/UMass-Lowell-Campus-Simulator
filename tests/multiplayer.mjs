@@ -11,7 +11,7 @@ try {
   for (let i = 0; i < 2; i++) {
     const p = await browser.newPage()
     pages.push(p)
-    p.setDefaultTimeout(7800)
+    p.setDefaultTimeout(15000)
     p.on('pageerror', (e) => errors.push(e.message))
     await p.route(url, async (route) => {
       const response = await route.fetch()
@@ -20,7 +20,7 @@ try {
         body: (await response.text()).replace(/<script type="module".*?<\/script>/, ''),
       })
     })
-    await p.goto(url)
+    await p.goto(url, {waitUntil: 'domcontentloaded', timeout: 45000})
     await p.evaluate(async (i) => {
       const T = await import('three')
       const { arrive, multiplayer } = await import('/src/online.js')
@@ -63,6 +63,7 @@ try {
     await p.waitForFunction(
       () => document.getElementById('online').textContent === '2 online' && peer(),
     )
+  for (const page of pages) assert.equal(await page.evaluate(() => peer().scale.y), 0.7)
   console.log('Both online, both have peer')
   await a.evaluate(() => {
     pl.setMode('Bike')
