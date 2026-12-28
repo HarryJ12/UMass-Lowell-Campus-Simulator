@@ -134,7 +134,8 @@ export function multiplayer(scene, player, prefs, sports) {
     next = 0,
     joined = false,
     stamp = 0,
-    retry = 0
+    retry = 0,
+    failures = 0
   function clear() {
     for (const peer of peers.values()) peer.dispose()
     peers.clear()
@@ -145,7 +146,8 @@ export function multiplayer(scene, player, prefs, sports) {
     stamp++
     clear()
     label.textContent = ''
-    next = 0
+    next = retry = failures = 0
+    st.peers = []
   }
   addEventListener('pagehide', exit)
   async function sync(now) {
@@ -180,7 +182,7 @@ export function multiplayer(scene, player, prefs, sports) {
     try {
       const data = await send({ pose, style, kick: sports.take() })
       if (stamp !== epoch) return
-      retry = 0
+      retry = failures = 0
       label.textContent = data.online + ' online'
       st.peers = data.peers.map(([, sample]) => [sample[0], sample[2]])
       const active = new Set()
@@ -204,12 +206,19 @@ export function multiplayer(scene, player, prefs, sports) {
         sports.receive(when, data.key === key, kick, data.now - when)
       next = now + (data.online > 1 ? 135 : 1250)
     } catch {
-      if (epoch === stamp) {
-        st.peers = []
-        clear()
-        label.textContent = 'Offline'
-        retry = next = now + 5500
+      if (epoch !== stamp) return
+      // Keep the last frame on a single dropped poll. Retry from the time
+      // the request failed, even if the browser was busy rendering the map.
+      failures++
+      if (failures === 1) {
+        label.textContent = 'Reconnecting…'
+        retry = next = performance.now() + 250
+        return
       }
+      st.peers = []
+      clear()
+      label.textContent = 'Offline'
+      retry = next = performance.now() + Math.min(5500, 1000 * (failures - 1))
     } finally {
       busy = false
     }

@@ -65,6 +65,17 @@ try {
     )
   for (const page of pages) assert.equal(await page.evaluate(() => peer().scale.y), 0.7)
   console.log('Both online, both have peer')
+  // A single dropped snapshot should not destroy or respawn the other rider.
+  await a.evaluate(() => {
+    window.firstRider = peer()
+  })
+  const lost = a.waitForResponse((r) => r.url().endsWith('/api/play') && r.status() === 503)
+  await a.route('**/api/play', (route) => route.fulfill({ status: 503 }), { times: 1 })
+  await lost
+  await a.waitForResponse((r) => r.url().endsWith('/api/play') && r.ok())
+  await a.waitForFunction(() => document.getElementById('online').textContent === '2 online')
+  assert.equal(await a.evaluate(() => peer() === window.firstRider), true)
+  console.log('Recovered from a dropped update with the same rider')
   await a.evaluate(() => {
     pl.setMode('Bike')
     pl.jump()
