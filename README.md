@@ -1,8 +1,10 @@
 # UMass Lowell Campus Simulator
 
-Explore North, East, and South Campus in your browser. Find a classroom by building code, ride the shuttle across Lowell, or take a jetpack up to the rooftops.
+[Play in your browser](https://ulowellsimulator.vercel.app)
 
-Customize your character, meet other players, try bike and scooter tricks, or kick a ball around on the fields. The campus follows Lowell time, and you can change the season and weather in the menu.
+Explore North, East, and South Campus. Find a classroom by building code, ride the shuttle across Lowell, or take a jetpack up to the rooftops.
+
+Customize your character, try bike and scooter tricks, or kick a ball around on the fields. With multiplayer enabled, you can meet other players and kick the same ball. The campus follows Lowell time, and you can change the season and weather in the menu.
 
 This is an unofficial student project. See [credits](CREDITS.md) for the map, artwork, and other sources.
 
