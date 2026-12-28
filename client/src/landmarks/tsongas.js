@@ -1,4 +1,7 @@
+import { arenaGraphics } from './arenaGraphics.js'
 import { railPath, railAt } from '../grinds.js'
+export const arenaSteps = { landing: 0.75, run: 0.32, count: 13, step: 0.15 }
+
 // w34088795. References: tsongascenter.com/plan-your-visit, Commons' Paul
 // Tsongas Arena (Lowell, USA), and the aerial at valorecampus.com/umass-tsongas-center-popup.
 // Heights, recesses and construction details are photo estimates. Coordinates
@@ -10,8 +13,7 @@ export default function tsongas({ THREE, building, heightAt, paint, mergeGeometr
     band = '#eaa569',
     white = '#f2f3ec',
     zinc = '#b3c2cc'
-  const blue = '#123d81',
-    rail = '#374958',
+  const rail = '#202c36',
     concrete = '#c8bfb4'
   const add = (g, c) => parts.push(paint(g, c))
   function slab(points, bottom, top, color) {
@@ -49,45 +51,13 @@ export default function tsongas({ THREE, building, heightAt, paint, mergeGeometr
       c,
     )
   }
-  // Raised lettering is geometry, so the shared world lighting and fog apply.
-  const strokes = {
-    T: '0020 1014',
-    S: '20000102222404',
-    O: '0020240400',
-    N: '04002420',
-    G: '200004242212',
-    A: '04002024 0222',
-    C: '20000424',
-    E: '20000424 0212',
-    R: '0400202202 1224',
-    U: '00042420',
-    M: '0400122024',
-    L: '000424',
-    W: '0004122420',
-    P: '0400202202',
-    '.': '1314',
-  }
-  function text(face, label, d, y, width, color) {
-    const scale = width / (label.length * 3.5),
-      thick = scale * 0.53
-    ;[...label].forEach((letter, i) => {
-      if (!strokes[letter]) return
-      const start = (face.length - width) / 2 + (i * 3.5 + 0.75) * scale
-      for (const line of strokes[letter].split(' ')) {
-        for (let j = 2; j < line.length; j += 2) {
-          const point = (k) => face.at(face.length - start - line[k] * scale, d)
-          const level = (k) => y + (4 - line[k + 1]) * scale
-          bar(point(j - 2), level(j - 2), point(j), level(j), thick, color)
-        }
-      }
-    })
-  }
-
   const ground = ([x, z]) => heightAt(x, z) - building.base
   const bottom = Math.min(...r.map(ground)) - 1
+  const { landing, run, count, step } = arenaSteps
+  const recess = count * run + landing
   const plaza = ground(r[24]),
-    door = plaza + 1.16,
-    canopy = plaza + 11.7
+    door = plaza + count * step,
+    canopy = plaza + 12.35
   // Set back the glass from the canopy edge to leave room for the stairs
   // and handrails on the building side of the collision boundary.
   building.sideDoors = []
@@ -99,7 +69,7 @@ export default function tsongas({ THREE, building, heightAt, paint, mergeGeometr
       const k = depth / Math.hypot(bx - ax, bz - az)
       return [x - (bz - az) * k, z + (bx - ax) * k]
     })
-  const glass = setback(3.15)
+  const glass = setback(recess)
   const concourse = [...r.slice(0, 20), ...glass, ...r.slice(28)]
   building.rings = [concourse]
   building.doorLevel = building.base + door
@@ -182,122 +152,180 @@ export default function tsongas({ THREE, building, heightAt, paint, mergeGeometr
       axis.box(s, -48.5 + i * 5, canopy + 3.91, 1.95, 0.08, 2.8, rail)
     }
 
-  // Radial treads and the curved aluminum fascia. Keep the steps inside
-  // the mapped footprint, with no invisible collision added to the plaza.
-  for (let i = 0; i < 8; i++) {
-    const front = setback(i * 0.345),
-      back = setback((i + 1) * 0.345)
-    slab(
-      [...front.slice(2, 7), ...back.slice(2, 7).reverse()],
-      plaza - 0.6,
-      plaza + 0.145 * (i + 1),
-      i % 2 ? concrete : '#d6cfc6',
-    )
+  // Follow the four unequal map edges as one continuous arc. The same
+  // distances drive artwork UVs, so the columns frame the three scenes.
+  function frontage(points) {
+    const faces = points.slice(2, 6).map((p, i) => edge(p, points[i + 3]))
+    const total = faces.reduce((len, f) => len + f.length, 0)
+    const stops = [0]
+    for (const f of faces) stops.push(stops.at(-1) + f.length / total)
+    function at(t, d = 0) {
+      const i = faces.findIndex((_, j) => t <= stops[j + 1] + 1e-6)
+      return faces[i].at((t - stops[i]) * total, d)
+    }
+    return { stops, at }
   }
-  slab([...setback(2.76), ...setback(3.26).reverse()], plaza - 0.6, door, '#b86950')
-  for (let i = 2; i < 6; i++) {
-    const front = edge(arc[i], arc[i + 1]),
-      back = edge(glass[i], glass[i + 1])
-    const n = Math.ceil(front.length / 4.7)
-    for (let j = 0; j < n; j++) {
-      const a = front.at((front.length * j) / n, 0),
-        b = back.at((back.length * j) / n, 0)
-      railPath(railAt(a, building.base + plaza + 1), railAt(b, building.base + door + 1))
-      bar(a, plaza + 0.04, a, plaza + 1, 0.065, rail)
-      bar(a, plaza + 1, b, door + 1, 0.075, rail)
-      bar(b, door, b, door + 1, 0.065, rail)
+  const foot = frontage(arc),
+    head = frontage(setback(run * count)),
+    doors = frontage(glass)
+  const graphics = arenaGraphics(THREE)
+  for (let i = 0; i < count; i++) {
+    const front = setback(i * run),
+      back = setback((i + 1) * run)
+    const top = plaza + (i + 1) * step
+    slab([...front.slice(2, 7), ...back.slice(2, 7).reverse()], plaza - 0.6, top, '#ded5c6')
+    for (let j = 2; j < 6; j++) {
+      const lip = edge(front[j], front[j + 1])
+      lip.box(lip.length / 2, 0, top - 0.045, lip.length, 0.045, 0.045, white)
+    }
+    for (const j of [2, 6]) {
+      const wall = edge(front[j], back[j])
+      wall.box(wall.length / 2, 0, plaza - 0.6, wall.length + 0.02, top - plaza + 0.94, 0.41, brick)
+      wall.box(wall.length / 2, 0, top + 0.34, wall.length + 0.03, 0.11, 0.46, white)
     }
   }
-  slab([...arc, ...setback(4.4).reverse()], canopy - 0.87, canopy - 0.16, zinc)
-  slab([...setback(-0.09), ...setback(4.4).reverse()], canopy - 0.16, canopy + 0.03, white)
+  slab([...setback(run * count), ...setback(recess + 0.12).reverse()], plaza - 0.6, door, concrete)
+  for (let j = 0; j < 13; j++) {
+    const t = 0.025 + (0.95 * j) / 12,
+      a = foot.at(t),
+      b = head.at(t)
+    railPath(railAt(a, building.base + plaza + 1), railAt(b, building.base + door + 1))
+    bar(a, plaza + 1, b, door + 1, 0.062, rail)
+    for (const u of [0, 0.5, 1]) {
+      const p = a.map((v, k) => v + (b[k] - v) * u)
+      const y = plaza + u * (door - plaza)
+      bar(p, y, p, y + 1, 0.052, rail)
+    }
+  }
+  for (let j = 0; j < 6; j++) {
+    const [x, z] = foot.at((j + 0.5) / 6, 1.6)
+    const y = ground([x, z])
+    for (const [base, h, radius] of [
+      [-0.1, 1.06, 0.105],
+      [0, 0.2, 0.155],
+      [0.91, 0.08, 0.135],
+    ])
+      add(
+        new THREE.CylinderGeometry(radius, radius, h, 10).translate(x, y + base + h / 2, z),
+        '#202936',
+      )
+  }
+  slab([...arc, ...setback(recess + 0.5).reverse()], canopy - 0.87, canopy - 0.16, zinc)
+  slab([...setback(-0.09), ...setback(recess + 0.5).reverse()], canopy - 0.16, canopy + 0.03, white)
+  const lintel = door + 3.04,
+    sill = lintel + 0.6,
+    ceiling = canopy - 0.86
   for (let i = 0; i < glass.length - 1; i++) {
-    const face = edge(glass[i], glass[i + 1]),
-      { length: l, at, box } = face
+    const { length: l, at, box } = edge(glass[i], glass[i + 1])
     const entry = i >= 2 && i <= 5,
-      cols = Math.round(l / (entry ? 1.34 : 1.9))
-    const low = entry ? door : plaza + 0.85
-    box(l / 2, 0.06, low, l, canopy - low - 0.8, 0.14, '#294967')
+      cols = Math.round(l / (entry ? 1.29 : 1.98))
+    const low = entry ? door : plaza + 1.8
+    box(l / 2, 0.06, low, l, ceiling - low, 0.14, '#23394c')
     for (let j = 0; j < cols; j++) {
       const mid = ((j + 0.5) * l) / cols
-      for (let row = 0; row < 5; row++) {
-        const tint = ['#325679', '#446688', '#507797', '#6995b1', '#81abc2'][row]
-        box(
-          mid,
-          0.14,
-          door + 3.25 + row * 1.22,
-          l / cols - 0.04,
-          1.19,
-          0.05,
-          (i + j) % 3 === 0 ? '#35597b' : tint,
-        )
-      }
       if (entry) {
-        box(mid, 0.16, door + 0.11, l / cols - 0.1, 2.48, 0.08, j % 2 ? '#243746' : '#314d5d')
+        box(mid, 0.16, door + 0.03, l / cols - 0.1, 2.54, 0.08, j % 2 ? '#253d46' : '#354a56')
         box(mid, 0.25, door + 1.07, l / cols - 0.1, 0.07, 0.1, zinc)
         box(mid + ((j % 2 ? -0.31 : 0.31) * l) / cols, 0.3, door + 0.82, 0.06, 0.63, 0.09, white)
+      } else {
+        const tones = [
+          '#213639',
+          '#314b49',
+          '#354d4f',
+          '#486163',
+          '#577679',
+          '#658589',
+          '#78979d',
+          '#93adb4',
+          '#a9bec1',
+        ]
+        const h = (ceiling - low) / tones.length
+        tones.forEach((t, k) =>
+          box(
+            mid,
+            0.14,
+            low + k * h,
+            l / cols,
+            h,
+            0.05,
+            (i + j) % 3 === 0 ? tones[Math.max(0, k - 2)] : t,
+          ),
+        )
       }
     }
     for (let j = 0; j <= cols; j++)
-      box((l * j) / cols, 0.21, low, 0.093, canopy - low - 0.86, 0.14, white)
-    for (let row = 0; row <= 5; row++)
-      box(l / 2, 0.2, door + 3.21 + row * 1.22, l, 0.086, 0.18, zinc)
-    box(l / 2, 0.22, door + 2.6, l, 0.135, 0.19, white)
-    if (entry) box(l / 2, 0.58, door + 3.04, l + 0.08, 0.68, 1.35, white)
-    if (i === 2 || i === 3 || i === 5 || i === 6) {
-      const [x, z] = at(0, 0.58)
-      add(
-        new THREE.CylinderGeometry(0.46, 0.48, canopy - plaza, 12).translate(
-          x,
-          (canopy + plaza) / 2 - 0.8,
-          z,
-        ),
-        zinc,
+      box((l * j) / cols, 0.28, low, entry ? 0.058 : 0.082, ceiling - low, 0.105, white)
+    const rows = entry ? 5 : 9,
+      start = entry ? sill : low
+    for (let j = 0; j <= rows; j++)
+      box(l / 2, 0.28, start + (j * (ceiling - start)) / rows, l, 0.062, 0.12, zinc)
+    if (entry) {
+      box(l / 2, 0.22, door + 2.6, l, 0.135, 0.19, white)
+      box(l / 2, 0.58, lintel, l + 0.12, 0.6, 1.35, white)
+      const u = 1 - doors.stops[i - 1],
+        v = 1 - doors.stops[i - 2]
+      graphics?.panel(at(0, 0.195), at(l, 0.195), sill, ceiling, u, v, 1, 430)
+      graphics?.panel(
+        at(-0.06, 1.28),
+        at(l + 0.06, 1.28),
+        lintel + 0.01,
+        sill - 0.01,
+        u,
+        v,
+        446,
+        68,
       )
     }
-    if (entry) {
-      // The map winds clockwise on screen, so this inscription reads from
-      // the last bay back toward the brick tower when viewed from the plaza.
-      const label = ['UMASS LOWELL', 'CENTER AT', 'TSONGAS', 'PAUL E.'][i - 2]
-      text(face, label, 1.34, door + 3.13, label.length * 0.416, blue)
-      // Graphic ice-blue and scarlet bands behind the curtain-wall mullions.
-      // The real crowd photographs and team marks are not embedded here.
-      for (let j = 0; j < cols; j++) {
-        const mid = ((j + 0.5) * l) / cols
-        const row = Math.min(3, Math.floor(((i === 2 || i === 3 ? j : cols - 1 - j) * 4) / cols))
-        for (let k = 0; k <= row; k++) {
-          const color = k === row ? '#a2bfd9' : k === row - 1 ? '#225294' : blue
-          box(mid, 0.232, door + 3.25 + k * 1.22, l / cols - 0.06, 1.16, 0.015, color)
-        }
-        box(mid, 0.254, door + 3.25 + row * 1.22, l / cols - 0.06, 0.2, 0.022, '#b23447')
-      }
-    }
+  }
+  for (let i = 0; i < 4; i++) {
+    const [x, z] = doors.at(i / 3, 0.77)
+    add(
+      new THREE.CylinderGeometry(0.42, 0.46, ceiling - door, 20).translate(
+        x,
+        (door + ceiling) / 2,
+        z,
+      ),
+      '#d4dce0',
+    )
   }
 
-  // Projecting brick lantern to the right of the entrance, with a band
-  // wrapped around all four sides and an aluminum-framed glazed crown.
-  const tower = edge(r[21], r[23]),
-    center = tower.length * 0.215
-  const towerTop = crown + 1.28
-  tower.box(center, -2, bottom, 4.5, towerTop - bottom, 5.65, '#ad543e')
-  for (const y of [plaza + 1, towerTop - 2.95]) tower.box(center, -2, y, 4.57, 0.92, 5.72, band)
-  tower.box(center, -2, towerTop, 4.42, 2.35, 5.55, '#8cb4bc')
-  for (let i = 0; i < 4; i++) tower.box(center, -2, towerTop + 0.75 * i, 4.58, 0.12, 5.7, zinc)
-  for (const x of [-2.2, 2.2])
+  // Brick lantern and glass crown at the right end of the concourse.
+  const tower = edge(r[20], r[22]),
+    center = tower.length * 0.36,
+    towerTop = crown + 0.54
+  tower.box(center, -2, bottom, 6.4, towerTop - bottom, 5.65, '#b8654c')
+  for (const y of [plaza + 1, towerTop - 2.95]) tower.box(center, -2, y, 6.47, 0.92, 5.72, band)
+  tower.box(center, -2, towerTop, 6.32, 2.35, 5.55, '#8cb4bc')
+  for (let i = 0; i < 4; i++) tower.box(center, -2, towerTop + 0.75 * i, 6.48, 0.12, 5.7, zinc)
+  for (const x of [-3.14, 0, 3.14])
     for (const z of [-4.77, 0.77]) tower.box(center + x, z, towerTop, 0.16, 2.37, 0.16, white)
-  const sign = edge(tower.at(center - 2.2, 0.83), tower.at(center + 2.2, 0.83))
-  for (const [word, y, w] of [
-    ['TSONGAS', towerTop - 2.51, 4.05],
-    ['CENTER', towerTop - 3.32, 3.25],
-  ]) {
-    text(sign, word, 0.09, y, w, blue)
-  }
-  tower.box(center, 0.93, towerTop - 4.93, 1.66, 1.27, 0.18, blue)
-  text(sign, 'UML', 0.29, towerTop - 4.59, 1.41, white)
+  graphics?.panel(
+    tower.at(center - 2.96, 1.05),
+    tower.at(center + 2.96, 1.05),
+    towerTop - 3.74,
+    towerTop - 0.63,
+    0,
+    0.5,
+    522,
+    493,
+  )
+  tower.box(center, 0.93, towerTop - 6.14, 1.93, 2.24, 0.2, rail)
+  graphics?.panel(
+    tower.at(center - 0.9, 1.045),
+    tower.at(center + 0.9, 1.045),
+    towerTop - 6.08,
+    towerTop - 3.96,
+    1141 / 2048,
+    1529 / 2048,
+    551,
+    458,
+  )
 
   const geometry = mergeGeometries(
     parts.map((g) => (g.index ? g.toNonIndexed() : g).deleteAttribute('uv')),
   )
   const mesh = new THREE.Mesh(geometry, material)
+  if (graphics) mesh.add(graphics.mesh())
   mesh.position.y = building.base
   return mesh
 }

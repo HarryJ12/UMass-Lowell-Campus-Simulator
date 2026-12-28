@@ -1,3 +1,4 @@
+import { arenaSteps } from './landmarks/tsongas.js'
 import { railPath, railAt } from './grinds.js'
 import { lydonGarden } from './lydonGarden.js'
 import { olsenFloor, landing } from './olsenWalk.js'
@@ -252,10 +253,7 @@ export function buildEntrances(buildings, landmarks, { heightAt }, plans, direct
           ...e,
           kind: 'arena',
           level: b.doorLevel,
-          landing: 0.39,
-          run: 0.345,
-          count: 8,
-          step: 0.145,
+          ...arenaSteps,
         })
       }
     }
