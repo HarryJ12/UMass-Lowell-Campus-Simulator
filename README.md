@@ -1,6 +1,6 @@
 # UMass Lowell Campus Simulator
 
-**[Play in the browser](https://ulowellsimulator.vercel.app)** &emsp;/&emsp; **[Watch the trailer on YouTube](https://www.youtube.com/watch?v=-7TWH3uxR-A)**
+**[Play in the browser](https://ulowellsimulator.vercel.app)** &emsp;/&emsp;/&emsp; **[Watch the trailer on YouTube](https://www.youtube.com/watch?v=-7TWH3uxR-A)**
 
 https://github.com/user-attachments/assets/38b33e84-ae6f-4e94-9488-6187923c7a20
 
