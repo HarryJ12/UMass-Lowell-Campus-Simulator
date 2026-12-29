@@ -5,7 +5,11 @@
   "regions": [
     "iad1"
   ],
+  "crons": [{ "path": "/api/bugs", "schedule": "0 13 * * *" }],
   "functions": {
+    "api/bugs.js": {
+      "includeFiles": "server/schema.sql"
+    },
     "api/play.js": {
       "includeFiles": "server/schema.sql"
     }

@@ -22,3 +22,12 @@ CREATE TABLE IF NOT EXISTS visits (
 	visits integer NOT NULL,
 	browsers integer NOT NULL
 );
+
+-- Retain message bodies only until accepted for delivery.
+CREATE TABLE IF NOT EXISTS bug_reports (
+  id INTEGER PRIMARY KEY,
+  created INTEGER NOT NULL,
+  source TEXT NOT NULL,
+  message TEXT
+);
+CREATE INDEX IF NOT EXISTS report_time ON bug_reports (created);

@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "npm run build && node server/local.mjs",
     "build": "node scripts/build.mjs && node scripts/verify.mjs",
-    "test": "npm run build && node tests/walks.mjs && node tests/shared.mjs",
+    "test": "npm run build && node tests/walks.mjs && node tests/shared.mjs && node tests/reports.mjs",
     "test:controls": "node tests/controls.mjs",
     "test:multiplayer": "node tests/multiplayer.mjs",
     "format": "prettier --write client/src client/*.css scripts api server/*.mjs tests/*.mjs"

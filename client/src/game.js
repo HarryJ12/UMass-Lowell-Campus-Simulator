@@ -1,3 +1,4 @@
+import { setupReports } from './report.js'
 import { multiplayer } from './online.js'
 import { sports } from './football.js'
 import { movementControls } from './movementControls.js'
@@ -356,6 +357,7 @@ export function launch(world) {
   }
   const fields = sports(scene, field.heightAt, player, city.fences.tracks),
     room = multiplayer(scene, player, prefs, fields)
+  const openReport = setupReports()
   function show(id) {
     if (st.running && id !== 'hud') room.exit()
     if (id === 'home') st.peers = []
@@ -386,6 +388,7 @@ export function launch(world) {
       snapshot(current)
     }
     document.activeElement?.blur()
+    if (id === 'report') openReport()
   }
   function close() {
     show(screen === 'pauseMenu' ? 'hud' : back)
@@ -393,7 +396,7 @@ export function launch(world) {
   for (const el of document.querySelectorAll('[data-open]'))
     el.onclick = () => show(el.dataset.open)
   for (const el of document.querySelectorAll('[data-back]')) el.onclick = close
-  for (const id of ['settings', 'atlas', 'closet']) {
+  for (const id of ['settings', 'atlas', 'closet', 'report']) {
     const b = btn(id, '', close)
     b.className = 'icon'
     b.setAttribute('aria-label', 'Close')

@@ -1,3 +1,4 @@
+import { reports } from './reports.mjs'
 import { fileURLToPath } from 'node:url'
 import { createClient } from '@libsql/client'
 import { initialize } from './database.mjs'
@@ -14,17 +15,18 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   createServer(async (req, res) => {
     try {
       const path = new URL(req.url, 'http://localhost').pathname
-      if (path === '/api/play') {
+      if (path === '/api/play' || path === '/api/bugs') {
         let body = ''
         for await (const part of req) {
           body += part
-          if (body.length > 1800) {
+          if (body.length > (path === '/api/bugs' ? 6000 : 1800)) {
             res.writeHead(413).end()
             return
           }
         }
-        const r = await play(
-          new Request('http://localhost/api/play', {
+        const handle = path === '/api/play' ? play : (request, db) => reports(request, db, {})
+        const r = await handle(
+          new Request('http://localhost' + path, {
             method: req.method,
             headers: req.headers,
             body: body || null,
