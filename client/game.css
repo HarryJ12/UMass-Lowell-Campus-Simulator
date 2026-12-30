@@ -115,6 +115,7 @@ input {
   touch-action: manipulation;
 }
 button,
+.menu-link,
 select {
   border: 1px solid var(--edge);
   background: var(--control);
@@ -710,13 +711,13 @@ h2::before {
   opacity: 0.6;
   cursor: default;
 }
-#pauseMenu button {
+#pauseMenu :where(button, .menu-link) {
   justify-content: flex-start;
   gap: var(--s16);
   min-height: 52px;
   font-size: var(--body);
 }
-#pauseMenu button svg {
+#pauseMenu :where(button, .menu-link) svg {
   width: 20px;
   height: 20px;
   color: var(--sky);
@@ -739,17 +740,33 @@ h2::before {
   border-width: 1.75px 1.75px 0 0;
   transform: rotate(45deg);
 }
-#pauseMenu #menu {
+#pauseMenu .menu-link {
+  margin-top: var(--s4);
+  text-decoration: none;
+  touch-action: manipulation;
+}
+#pauseMenu .menu-link svg:last-child {
+  margin-left: auto;
+  width: var(--s16);
+  height: var(--s16);
+}
+#pauseMenu #menu,
+#pauseMenu .menu-link {
   background: transparent;
   border-color: transparent;
   color: var(--secondary);
+  font-weight: var(--regular);
+}
+#pauseMenu #menu {
   margin-top: var(--s12);
 }
-#pauseMenu #menu svg {
+#pauseMenu #menu svg,
+#pauseMenu .menu-link svg {
   color: inherit;
 }
 @media (hover: hover) {
   .panel button:not(.icon, .swatch, .primary, [aria-pressed='true']):hover,
+  #pauseMenu .menu-link:hover,
   #pauseMenu #menu:hover {
     color: var(--white);
     background-color: var(--hover);
@@ -767,6 +784,7 @@ h2::before {
     margin-bottom: var(--s12);
   }
   #pauseMenu button,
+  #pauseMenu .menu-link,
   #pauseMenu #menu {
     min-height: 42px;
     margin-top: var(--s6);
