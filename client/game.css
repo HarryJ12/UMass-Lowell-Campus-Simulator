@@ -107,6 +107,7 @@ svg {
   stroke-width: 1.9;
 }
 button,
+.menu-link,
 select,
 input {
   font: inherit;
@@ -133,7 +134,8 @@ select {
     transform var(--fast) var(--ease);
 }
 @media (hover: hover) {
-  button:hover {
+  button:hover,
+  .menu-link:hover {
     background-color: var(--hover);
     border-color: var(--strong-edge);
     transform: translateY(-2px);
@@ -143,7 +145,8 @@ select {
   outline: 3px solid var(--sky);
   outline-offset: 3px;
 }
-button:active {
+button:active,
+.menu-link:active {
   transform: scale(0.98);
 }
 .icon {
@@ -620,7 +623,8 @@ a:hover {
   overscroll-behavior: contain;
   touch-action: pan-y;
 }
-.panel button:not(.icon, .swatch) {
+.panel button:not(.icon, .swatch),
+.panel .menu-link {
   width: 100%;
   margin-top: var(--s8);
 }
@@ -661,7 +665,8 @@ h2::before {
   background: var(--red-hover);
   box-shadow: 6px 0 var(--sky);
 }
-.panel button:not(.icon, .swatch, .primary) {
+.panel button:not(.icon, .swatch, .primary),
+.panel .menu-link {
   background-color: var(--panel-control);
   border-color: var(--panel-line);
   font-weight: var(--regular);
@@ -741,33 +746,16 @@ h2::before {
   transform: rotate(45deg);
 }
 #pauseMenu .menu-link {
-  margin-top: var(--s4);
   text-decoration: none;
-  touch-action: manipulation;
 }
 #pauseMenu .menu-link svg:last-child {
   margin-left: auto;
   width: var(--s16);
   height: var(--s16);
 }
-#pauseMenu #menu,
-#pauseMenu .menu-link {
-  background: transparent;
-  border-color: transparent;
-  color: var(--secondary);
-  font-weight: var(--regular);
-}
-#pauseMenu #menu {
-  margin-top: var(--s12);
-}
-#pauseMenu #menu svg,
-#pauseMenu .menu-link svg {
-  color: inherit;
-}
 @media (hover: hover) {
   .panel button:not(.icon, .swatch, .primary, [aria-pressed='true']):hover,
-  #pauseMenu .menu-link:hover,
-  #pauseMenu #menu:hover {
+  .panel .menu-link:hover {
     color: var(--white);
     background-color: var(--hover);
     border-color: var(--edge);
@@ -784,8 +772,7 @@ h2::before {
     margin-bottom: var(--s12);
   }
   #pauseMenu button,
-  #pauseMenu .menu-link,
-  #pauseMenu #menu {
+  #pauseMenu .menu-link {
     min-height: 42px;
     margin-top: var(--s6);
   }
@@ -1704,6 +1691,7 @@ input {
   }
   button:hover,
   button:active,
+  .menu-link:is(:hover, :active),
   #hud #modes button:active {
     transform: none;
   }
