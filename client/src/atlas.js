@@ -1,9 +1,10 @@
+import { yieldIfBusy } from './startup.js'
 import { paintFields } from './cushing.js'
 // One north-up, square canvas for both maps. The atlas includes Lowell as
 // context. Only the much smaller campus selection enters the 3D scene.
 export const extent = { x0: -1740, z0: -1490, size: 2980 }
 
-export function buildAtlas({ paths, areas, buildings }) {
+export async function buildAtlas({ paths, areas, buildings }) {
   const town = document.createElement('canvas')
   town.width = town.height = 2048
   const g = town.getContext('2d'),
@@ -37,6 +38,7 @@ export function buildAtlas({ paths, areas, buildings }) {
     g.fillStyle = color
     for (const a of areas) if (a.k === k) polygon(a)
   }
+  await yieldIfBusy()
   paintFields(g, 0, 0, 1)
   // Draw casings first so streets join without seams at intersections.
   for (const [road, color, pad] of [
@@ -44,6 +46,7 @@ export function buildAtlas({ paths, areas, buildings }) {
     [true, '#f9f7ee', 0],
     [false, '#f4e6ce', 0],
   ]) {
+    await yieldIfBusy()
     g.strokeStyle = color
     for (const p of paths) {
       if ((p.k === 'road') !== road || p.crossing) continue
@@ -53,6 +56,7 @@ export function buildAtlas({ paths, areas, buildings }) {
       g.stroke()
     }
   }
+  await yieldIfBusy()
   g.fillStyle = '#426f91'
   for (const a of areas) if (a.basketball) polygon(a)
   g.fillStyle = '#adb5b0'

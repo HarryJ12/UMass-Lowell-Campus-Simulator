@@ -1,3 +1,4 @@
+import { yieldIfBusy } from './startup.js'
 import { releaseVideo } from './loadingVideo.js'
 import { arrive } from './online.js'
 arrive()
@@ -95,13 +96,14 @@ async function main() {
   canvas.addEventListener('webglcontextrestored', () => location.reload())
   const name = 'lowell'
   bar(0.02, 'Loading the Lowell map')
-  const [data, survey, directory, plans, skyline, raster] = await Promise.all([
+  const [data, survey, directory, plans, skyline, raster, lines] = await Promise.all([
     load(name),
     load('survey'),
     load('directory'),
     load('entrances'),
     load('skyline'),
     loadRelief(),
+    load('routes'),
   ])
   // Bake the same local type into the sign atlases and maps on first load.
   const fonts = await Promise.all(
@@ -114,7 +116,9 @@ async function main() {
   await tick()
   const water = applySurvey(data, survey, raster)
   salemLot(data)
-  const atlas = buildAtlas({ ...data, buildings: data.buildings.concat(skyline.extra) })
+  await yieldIfBusy()
+  const atlas = await buildAtlas({ ...data, buildings: data.buildings.concat(skyline.extra) })
+  await yieldIfBusy()
   selectCampus(data, directory, LANDMARKS, skyline)
   const slow = setTimeout(() => {
     if (progress < 0.6) bar(progress, 'Building the campus map…')
@@ -137,16 +141,17 @@ async function main() {
 
   bar(0.6, 'Adding buildings')
   await tick()
-  const buildings = buildBuildings(data, heightAt, new Set(Object.keys(LANDMARKS)), plans)
+  const buildings = await buildBuildings(data, heightAt, new Set(Object.keys(LANDMARKS)), plans)
   buildings.obstacles = obstacles()
   bar(0.68, 'Adding campus landmarks')
   await tick()
-  const landmarks = buildLandmarks(buildings.records, heightAt)
+  const landmarks = await buildLandmarks(buildings.records, heightAt)
+  await yieldIfBusy()
   const entrances = buildEntrances(buildings, landmarks, field, plans, directory)
   // Paint the short last stretch without adding inferred paths to navigation.
   bar(0.74, 'Drawing roads and paths')
   await tick()
-  const ground = paintGround(
+  const ground = await paintGround(
     {
       ...data,
       buildings: data.buildings.concat(data.scenery),
@@ -154,6 +159,7 @@ async function main() {
     },
     field,
     renderer,
+    true,
   )
   scene.add(buildings.group, landmarks.group)
 
@@ -162,26 +168,29 @@ async function main() {
   const trees = buildTrees(data, heightAt, buildings, ground)
   const sky = buildSky()
   scene.add(trees.group, sky.mesh)
+  // Start compiling static shaders while the CPU builds roads and waterways.
+  if (renderer.extensions.has('KHR_parallel_shader_compile')) renderer.compile(scene, camera)
 
   bar(0.91, 'Connecting campus shuttles')
   await tick()
-  const lines = await load('routes')
-  const city = streets(scene, data, field, buildings, lines)
+  const city = await streets(scene, data, field, buildings, lines)
+  await yieldIfBusy()
+  renderer.initTexture(field.channel)
   const { floor } = entrances
   bar(0.95, 'Preparing your character')
   await tick()
   const player = createPlayer({ camera, dom: canvas, heightAt: floor, buildings, field })
   bar(0.96, 'Building the landscape')
   await tick()
-  const land = buildTerrain(field, ground, player.rig.position)
+  const land = await buildTerrain(field, ground, player.rig.position)
   scene.add(land)
   bar(0.97, 'Placing parked cars')
   await tick()
-  city.parking = parking(scene, data, field, buildings, ground, city.fences)
+  city.parking = await parking(scene, data, field, buildings, ground, city.fences)
   scene.add(player.rig)
   bar(0.98, 'Preparing the first view')
   await tick()
-  launch({
+  await launch({
     atlas,
     entrances,
     landmarks,

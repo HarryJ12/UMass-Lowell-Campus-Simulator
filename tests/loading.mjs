@@ -54,17 +54,34 @@ try {
     if (blocked) {
       await page.waitForSelector('#loading.loopFallback')
       assert.equal(await video.evaluate((v) => getComputedStyle(v).opacity), '0')
-      await page.waitForFunction(() =>
-        performance.getEntriesByType('resource').some((x) => x.name.endsWith('campus-loop.webp')),
+      // Assert visible movement directly. Cached image requests may not
+      // appear in the page's resource timing entries.
+      const cover = page.locator('.loopCover')
+      assert(await cover.isVisible())
+      assert.match(
+        await cover.evaluate((el) => getComputedStyle(el).backgroundImage),
+        /campus-loop\.webp/,
       )
       const frame = () => page.screenshot({ clip: { x: 40, y: 140, width: 300, height: 400 } })
-      const first = await frame()
-      await page.waitForTimeout(450)
-      assert(!(await frame()).equals(first), 'Fallback must animate without a tap')
+      let previous = await frame()
+      let changes = 0
+      for (let i = 0; i < 12 && changes < 3; i++) {
+        await page.waitForTimeout(170)
+        const next = await frame()
+        if (!next.equals(previous)) changes++
+        previous = next
+      }
+      assert.equal(changes, 3, 'Fallback must keep animating without a tap')
     } else {
       await page.waitForFunction(() => {
         const v = document.querySelector('#campusLoop')
-        return v.currentTime > 0.2 && !v.paused && getComputedStyle(v).opacity === '1'
+        return (
+          v.currentTime > 0.2 &&
+          !v.paused &&
+          v.clientWidth > 0 &&
+          v.classList.contains('playing') &&
+          getComputedStyle(v).opacity === '1'
+        )
       })
       assert(
         await video.evaluate(

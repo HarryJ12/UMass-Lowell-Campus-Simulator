@@ -1,3 +1,4 @@
+import { yieldIfBusy } from './startup.js'
 import { railPath, railAt } from './grinds.js'
 import { onCampus } from './campus.js'
 import { sportsFences } from './cushing.js'
@@ -47,7 +48,7 @@ const details = [
   ['wire', 1.5, [-1394, 926, -1373, 921, -1361, 918]],
 ]
 
-export function fenceNetwork(scene, data, field, buildings) {
+export async function fenceNetwork(scene, data, field, buildings) {
   const gaps = new Grid(12),
     lotGaps = new Grid(12),
     solids = new Grid(10)
@@ -228,6 +229,7 @@ export function fenceNetwork(scene, data, field, buildings) {
     runs.push(lot.closed ? ['works', 2.25, lot.p, lot] : ['lot', 1.4, lot.p, lot])
   const existing = new Grid(12)
   for (const [type, h, p, lot] of runs) {
+    await yieldIfBusy()
     const path = toPts(p),
       before = metres,
       first = tracks.length

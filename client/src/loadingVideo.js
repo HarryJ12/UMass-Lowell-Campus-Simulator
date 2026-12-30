@@ -15,7 +15,7 @@ function fallback() {
 }
 
 function playing() {
-  if (video.paused) return
+  if (signal.aborted || video.paused) return
   clearTimeout(timeout)
   loader.classList.remove('loopFallback')
   video.classList.add('playing')
@@ -23,17 +23,29 @@ function playing() {
 
 function start() {
   if (document.hidden) return
+  video.defaultMuted = true
   video.muted = true
   video.playsInline = true
   if (wide.matches && video.currentSrc.includes('campus-portrait.mp4')) video.load()
   clearTimeout(timeout)
   timeout = setTimeout(fallback, 1500)
   video.play().then(playing, (error) => {
-    if (error.name !== 'AbortError' || video.paused) fallback()
+    if (signal.aborted || !video.paused || error.name === 'AbortError') return
+    // WebKit can reject play() before the first frame, then honor autoplay.
+    // Give the native player a head start to avoid competing media downloads.
+    clearTimeout(timeout)
+    timeout = setTimeout(fallback, video.readyState >= 2 ? 0 : 400)
   })
 }
 
 video.addEventListener('playing', playing, { signal })
+video.addEventListener(
+  'canplay',
+  () => {
+    if (video.paused) start()
+  },
+  { signal, once: true },
+)
 video.addEventListener('error', fallback, { signal })
 video.addEventListener('pause', fallback, { signal })
 video.addEventListener(

@@ -1,3 +1,4 @@
+import { yieldIfBusy } from '../startup.js'
 import { storefronts } from './shops.js'
 import { grandstand } from '../athletics.js'
 import ballLink from './ballLink.js'
@@ -42,13 +43,14 @@ export const LANDMARKS = {
   ...Object.fromEntries(Array.from({ length: 7 }, (_, i) => ['r21916555_' + (i + 1), fox])),
 }
 
-export function buildLandmarks(records, heightAt) {
+export async function buildLandmarks(records, heightAt) {
   const material = solidMaterial(true),
     group = new THREE.Group(),
     built = []
   for (const rec of records) {
     const build = LANDMARKS[rec.id]
     if (!build) continue
+    await yieldIfBusy()
     try {
       const obj = build({
         THREE,

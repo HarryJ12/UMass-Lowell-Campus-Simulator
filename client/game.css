@@ -346,6 +346,7 @@ a:hover {
   pointer-events: none;
 }
 #campusLoop,
+.loopCover,
 #loading::before {
   position: absolute;
   inset: 0;
@@ -354,18 +355,25 @@ a:hover {
   object-fit: cover;
   pointer-events: none;
 }
-#campusLoop {
+/* Keep the inline player laid out while its first frame is loading. */
+#campusLoop,
+.loopCover {
   z-index: -2;
-  opacity: 0;
 }
-#campusLoop.playing {
-  opacity: 1;
+.loopCover {
+  background: var(--navy) url('./media/campus-start.jpg?v=1080') center/cover;
+}
+#campusLoop.playing + .loopCover {
+  display: none;
+}
+#loading.loopFallback #campusLoop {
+  opacity: 0;
 }
 #campusLoop::-webkit-media-controls-start-playback-button {
   display: none;
 }
-#loading.loopFallback {
-  background-image: url('./media/campus-loop.webp'), url('./media/campus-start.jpg?v=1080');
+#loading.loopFallback .loopCover {
+  background-image: url('./media/campus-loop.webp?v=30'), url('./media/campus-start.jpg?v=1080');
 }
 #loading::before {
   content: '';
@@ -491,11 +499,6 @@ a:hover {
   }
   .loadInfo {
     max-width: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  #campusLoop {
-    display: none;
   }
 }
 #hud {

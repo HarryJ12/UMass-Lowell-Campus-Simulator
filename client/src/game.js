@@ -1,3 +1,4 @@
+import { yieldIfBusy } from './startup.js'
 import { setupReports } from './report.js'
 import { multiplayer } from './online.js'
 import { sports } from './football.js'
@@ -115,7 +116,41 @@ function btn(parent, txt, fn) {
   $(parent).append(b)
   return b
 }
-export function launch(world) {
+async function warmView(scene, camera, renderer) {
+  // Upload large static textures in batches before the first scene draw.
+  scene.updateMatrixWorld()
+  camera.updateMatrixWorld()
+  const frustum = new T.Frustum().setFromProjectionMatrix(
+    new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+  )
+  const textures = new Set()
+  scene.traverseVisible((object) => {
+    const material = object.material
+    if (!material || (!object.isMesh && !object.isPoints)) return
+    if (object.frustumCulled && !frustum.intersectsObject(object)) return
+    if (material.map) textures.add(material.map)
+    for (const uniform of Object.values(material.uniforms || {})) {
+      if (uniform.value?.isTexture) textures.add(uniform.value)
+    }
+  })
+  for (const texture of textures) {
+    const image = texture.image
+    if (
+      !texture.isTexture ||
+      texture.isRenderTargetTexture ||
+      texture.isDepthTexture ||
+      !image ||
+      !texture.version ||
+      image.width * image.height < 65536 ||
+      image.complete === false
+    )
+      continue
+    await yieldIfBusy()
+    renderer.initTexture(texture)
+  }
+}
+
+export async function launch(world) {
   const { scene, camera, renderer, player, city, lines, buildings, sky, trees, field } = world
   const st = player.state,
     pos = player.pos
@@ -174,7 +209,8 @@ export function launch(world) {
     prefs.quality = touch || scale < 0.75 ? 2 : 0
     resize()
   }
-  const cull = visibility(scene, world.land)
+  const cull = await visibility(scene, world.land)
+  await yieldIfBusy()
   const reflect = mirror(world),
     shadows = sunShadows(world)
   world.reflect = (tier, force) => {
@@ -186,6 +222,7 @@ export function launch(world) {
   }
   world.cull = cull
   world.draw = display(world, prefs)
+  await yieldIfBusy()
   const explore = exploration(world, prefs, save)
   explore.setDate(clock.date)
   const paint = makeMap(world, travel, visit)
@@ -976,12 +1013,14 @@ export function launch(world) {
     explore.capture()
     if (st.running) restore(current)
   }
+  await yieldIfBusy()
+  if (screen === 'home') {
+    aerial(0)
+    world.ground.refresh(camera.position)
+    await warmView(scene, camera, renderer)
+  }
+  await yieldIfBusy()
   frame(last)
-  world.ground.refresh(pos)
-  player.update(0)
-  sky.update(camera.position)
-  trees.update(camera.position)
-  cull(camera)
-  world.draw()
+  await yieldIfBusy()
   renderer.setAnimationLoop(frame)
 }

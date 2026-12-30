@@ -8,6 +8,7 @@
 //   ShaderMaterial. The shader draws windows, floor lines, a base course and a cornice band from per-vertex attributes
 //   (no textures, no extra geometry), and fades the detail out with distance before it can shimmer.
 // - Landmark ids (src/landmarks/) are skipped here; they still collide via their footprint.
+import { yieldIfBusy } from './startup.js'
 import * as THREE from 'three'
 import { finishes, skylinePeak } from './skyline.js'
 import { U, LIGHT, FOG, palette } from './look.js'
@@ -330,7 +331,7 @@ function neighborhoodRoof(B, rings, eave, rise, type, roof, wall) {
   }
 }
 
-export function buildBuildings(data, heightAt, skip = new Set(), plans = {}) {
+export async function buildBuildings(data, heightAt, skip = new Set(), plans = {}) {
   const chunks = new Map(),
     grid = new Grid(16),
     records = []
@@ -338,7 +339,9 @@ export function buildBuildings(data, heightAt, skip = new Set(), plans = {}) {
   const wallBase = new THREE.Color(palette.wall),
     hsl = {}
   wallBase.getHSL(hsl)
+  let batch = 0
   for (const b of data.buildings.concat(data.scenery || [])) {
+    if (++batch % 64 === 0) await yieldIfBusy()
     const rings = b.rings.map(toPts),
       outer = rings[0]
     // level pad: median ground along the outline (sampled every ~4 m)
@@ -566,6 +569,7 @@ export function buildBuildings(data, heightAt, skip = new Set(), plans = {}) {
     group = new THREE.Group()
   let triangles = 0
   for (const B of chunks.values()) {
+    await yieldIfBusy()
     const m = B.mesh(material)
     for (const rec of B.members) rec.roofMesh = m
     triangles += B.indices.length / 3

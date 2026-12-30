@@ -1,3 +1,4 @@
+import { yieldIfBusy } from './startup.js'
 import { canal, underPavedDeck } from './bridgeDecks.js'
 import { underHowe } from './howe.js'
 import * as T from 'three'
@@ -5,40 +6,64 @@ import { paint, solidMaterial } from './look.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Distance in raster metres. The DEM and footprint import contain no bathymetry.
-export function channels(field, mask, raw, cleared, scene) {
+export async function channels(field, mask, raw, cleared, scene) {
   const w = mask.width,
     h = mask.height,
     dist = new Uint8Array(w * h),
     rgba = new Uint8Array(w * h * 4)
-  for (let i = 0; i < dist.length; i++) dist[i] = raw[i * 4] > 128 ? 32 : 0
-  for (let i = w; i < dist.length; i++)
-    if (dist[i]) dist[i] = Math.min(dist[i], dist[i - w] + 1, dist[i - 1] + 1)
-  for (let i = dist.length - w - 1; i >= 0; i--)
-    if (dist[i]) dist[i] = Math.min(dist[i], dist[i + w] + 1, dist[i + 1] + 1)
-  for (let i = 0; i < dist.length; i++) {
-    rgba[i * 4] = dist[i] ? 255 : 0
-    rgba[i * 4 + 1] = Math.min(255, dist[i] * 18)
-    rgba[i * 4 + 2] = dist[i] && !cleared[i * 4] ? 255 : 0
-    if (!dist[i]) continue
-    // Encode a downstream bearing in the previously unused alpha channel.
-    // Follow the Merrimack around the dam, then east past the mill canals.
-    const x = field.x0 + (i % w),
-      z = field.z0 + Math.floor(i / w)
-    const bend = T.MathUtils.smoothstep
-    let angle =
-      -1.22 + 1.08 * bend(x, -960, -620) - 0.98 * bend(x, -630, -240) + 1.52 * bend(x, -280, 140)
-    if (z > 170 || (z > -140 && x > -710)) angle = 0.24 + 0.72 * bend(x, 180, 890)
-    // Tangent to the nearest bank, oriented with the main flow.
-    if (dist[i] < 14) {
-      const u = (dist[i + 3] || 0) - (dist[i - 3] || 0),
-        v = (dist[i + 3 * w] || 0) - (dist[i - 3 * w] || 0)
-      if (u || v) {
-        const a = Math.atan2(-u, v) - angle
-        angle += 0.5 * Math.atan2(Math.sin(2 * a), Math.cos(2 * a)) * (1 - bend(dist[i], 3, 14))
-      }
+  // Keep the inner loops synchronous so the browser can optimize the
+  // millions of pixel reads. Only yield at a batch boundary.
+  async function scan(length, visit, reverse = false) {
+    const batch = 131072
+    for (let offset = 0; offset < length; offset += batch) {
+      await yieldIfBusy()
+      const end = Math.min(offset + batch, length)
+      if (reverse) visit(length - end, length - offset)
+      else visit(offset, end)
     }
-    rgba[i * 4 + 3] = Math.round(255 * (0.5 + angle / 6.283185))
   }
+  await scan(dist.length, (start, end) => {
+    for (let i = start; i < end; i++) if (raw[i * 4] > 128) dist[i] = 32
+  })
+  await scan(dist.length, (start, end) => {
+    for (let i = Math.max(w, start); i < end; i++)
+      if (dist[i]) dist[i] = Math.min(dist[i], dist[i - w] + 1, dist[i - 1] + 1)
+  })
+  await scan(
+    dist.length - w,
+    (start, end) => {
+      for (let i = end - 1; i >= start; i--)
+        if (dist[i]) dist[i] = Math.min(dist[i], dist[i + w] + 1, dist[i + 1] + 1)
+    },
+    true,
+  )
+  await scan(dist.length, (start, end) => {
+    for (let i = start; i < end; i++) {
+      if (!dist[i]) continue
+      rgba[i * 4] = 255
+      rgba[i * 4 + 1] = Math.min(255, dist[i] * 18)
+      rgba[i * 4 + 2] = !cleared[i * 4] ? 255 : 0
+      // Encode a downstream bearing in the previously unused alpha channel.
+      // Follow the Merrimack around the dam, then east past the mill canals.
+      const x = field.x0 + (i % w),
+        z = field.z0 + Math.floor(i / w)
+      const bend = T.MathUtils.smoothstep
+      let angle =
+        -1.22 + 1.08 * bend(x, -960, -620) - 0.98 * bend(x, -630, -240) + 1.52 * bend(x, -280, 140)
+      if (z > 170 || (z > -140 && x > -710)) angle = 0.24 + 0.72 * bend(x, 180, 890)
+      // Tangent to the nearest bank, oriented with the main flow.
+      if (dist[i] < 14) {
+        const u = (dist[i + 3] || 0) - (dist[i - 3] || 0),
+          v = (dist[i + 3 * w] || 0) - (dist[i - 3 * w] || 0)
+        if (u || v) {
+          const a = Math.atan2(-u, v) - angle
+          angle += 0.5 * Math.atan2(Math.sin(2 * a), Math.cos(2 * a)) * (1 - bend(dist[i], 3, 14))
+        }
+      }
+      rgba[i * 4 + 3] = Math.round(255 * (0.5 + angle / 6.283185))
+    }
+  })
+  await yieldIfBusy()
   const map = new T.DataTexture(rgba, w, h)
   map.magFilter = T.LinearFilter
   map.minFilter = T.LinearFilter
@@ -127,22 +152,25 @@ export function channels(field, mask, raw, cleared, scene) {
     }
     for (let k = n; k < n + 3; k++) idx.push(k, k + 1, k + 4, k + 4, k + 1, k + 5)
   }
-  for (let i = 0; i < w * (h - 1); i++) {
-    const a = !!dist[i],
-      b = !!dist[i + 1],
-      c = !!dist[i + w + 1],
-      d = !!dist[i + w]
-    if ((a === b && b === c && c === d) || i % w === w - 1) continue
-    const x = (i % w) + x0 + 0.5,
-      z = Math.floor(i / w) + z0 + 0.5,
-      edges = []
-    if (a !== b) edges.push([x + 0.5, z])
-    if (b !== c) edges.push([x + 1, z + 0.5])
-    if (c !== d) edges.push([x + 0.5, z + 1])
-    if (d !== a) edges.push([x, z + 0.5])
-    if (edges.length === 4 && a) edges.push(edges.shift())
-    for (let j = 0; j < edges.length; j += 2) wall(...edges[j], ...edges[j + 1])
-  }
+  await scan(w * (h - 1), (start, end) => {
+    for (let i = start; i < end; i++) {
+      const a = !!dist[i],
+        b = !!dist[i + 1],
+        c = !!dist[i + w + 1],
+        d = !!dist[i + w]
+      if ((a === b && b === c && c === d) || i % w === w - 1) continue
+      const x = (i % w) + x0 + 0.5,
+        z = Math.floor(i / w) + z0 + 0.5,
+        edges = []
+      if (a !== b) edges.push([x + 0.5, z])
+      if (b !== c) edges.push([x + 1, z + 0.5])
+      if (c !== d) edges.push([x + 0.5, z + 1])
+      if (d !== a) edges.push([x, z + 0.5])
+      if (edges.length === 4 && a) edges.push(edges.shift())
+      for (let j = 0; j < edges.length; j += 2) wall(...edges[j], ...edges[j + 1])
+    }
+  })
+  await yieldIfBusy()
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
@@ -152,6 +180,7 @@ export function channels(field, mask, raw, cleared, scene) {
   mat.side = T.DoubleSide
   mat.defines.BANK = 1
   scene.add(new T.Mesh(geo, mat))
+  await yieldIfBusy()
   const beams = []
   function beam(x, y, z, width, height, length, yaw, slope, color) {
     beams.push(
@@ -166,6 +195,7 @@ export function channels(field, mask, raw, cleared, scene) {
     )
   }
   for (const path of field.crossings) {
+    await yieldIfBusy()
     const [x, z, u, v, width] = path,
       len = Math.hypot(u - x, v - z)
     if (len < 0.1) continue

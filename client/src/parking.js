@@ -1,3 +1,4 @@
+import { yieldIfBusy } from './startup.js'
 import { compact } from './compact.js'
 import * as T from 'three'
 import { onCampus } from './campus.js'
@@ -128,7 +129,7 @@ function carBody(tall, far) {
   p.box('#101821', 0, 0.338, -2.079, 1.51, 0.097, 0.052)
   return finishBody()
 }
-export function parking(scene, data, field, buildings, ground, fences) {
+export async function parking(scene, data, field, buildings, ground, fences) {
   const lots = new Grid(48)
   for (const area of data.areas.filter((a) => isLot(a) || a.surface === 'curbside')) {
     if (area.surface === 'construction') continue
@@ -178,6 +179,7 @@ export function parking(scene, data, field, buildings, ground, fences) {
   const models = [...cars, stripe.mesh(), shadow, stop.mesh(), access.mesh()],
     sets = models.map(() => [])
   // Avoid scanning every street and path for every stall during startup.
+  await yieldIfBusy()
   const roads = new Grid(24),
     aisles = []
   for (const p of data.paths) {
@@ -196,10 +198,15 @@ export function parking(scene, data, field, buildings, ground, fences) {
       if (p.k === 'road') aisles.push(segment)
     }
   }
-  const used = []
+  // Only stalls and trees within a few metres can overlap this space.
+  const used = new Grid(8)
+  const trees = new Grid(8)
+  for (const [x, z] of ground.shadeTrees) trees.add([x, z], x - 2.8, z - 2.8, x + 2.8, z + 2.8)
+  let stalls = 0
   for (const [x, z, u, v, w] of aisles) {
     const len = Math.hypot(u - x, v - z)
     if (w < 3.6 || w > 6 || len < 12) continue
+    await yieldIfBusy()
     const dx = (u - x) / len,
       dz = (v - z) / len
     for (const side of [-1, 1])
@@ -227,19 +234,22 @@ export function parking(scene, data, field, buildings, ground, fences) {
           )
         )
           continue
-        if (used.some(([px, pz]) => Math.hypot(px - a, pz - b) < 2.7)) continue
+        if (used.at(a, b).some(([px, pz]) => Math.hypot(px - a, pz - b) < 2.7)) continue
         if (
-          roads.at(a, b).some(
-            ([ax, az, bx, bz, width]) =>
-              Math.abs(ax - a) < Math.abs(ax - bx) + 12 &&
-              Math.abs(az - b) < Math.abs(az - bz) + 12 &&
-              closest(a, b, ax, az, bx, bz)[2] < (width / 2 + 2.29) ** 2,
-          )
+          roads
+            .at(a, b)
+            .some(
+              ([ax, az, bx, bz, width]) =>
+                Math.abs(ax - a) < Math.abs(ax - bx) + 12 &&
+                Math.abs(az - b) < Math.abs(az - bz) + 12 &&
+                closest(a, b, ax, az, bx, bz)[2] < (width / 2 + 2.29) ** 2,
+            )
         )
           continue
         if (buildings.atEntry?.(a, b) || buildings.grid.at(a, b).some((f) => inside(f.rings, a, b)))
           continue
-        used.push([a, b])
+        used.add([a, b], a - 2.7, b - 2.7, a + 2.7, b + 2.7)
+        stalls++
         const yaw = Math.atan2(-dz, dx)
         function place(i, X, Z, y = 0, angle = yaw) {
           const H = field.heightAt
@@ -267,7 +277,7 @@ export function parking(scene, data, field, buildings, ground, fences) {
         place(10, a + side * dz * 1.89, b - side * dx * 1.89)
         if (
           random() < 0.64 &&
-          !ground.shadeTrees.some(([tx, tz]) => Math.hypot(tx - a, tz - b) < 2.8)
+          !trees.at(a, b).some(([tx, tz]) => Math.hypot(tx - a, tz - b) < 2.8)
         ) {
           place(9, a, b, 0.026)
           place(
@@ -280,6 +290,7 @@ export function parking(scene, data, field, buildings, ground, fences) {
         }
       }
   }
+  await yieldIfBusy()
   sets.forEach((list, i) => {
     if (!list.length) return
     const m = new T.InstancedMesh(models[i].geometry, models[i].material, list.length)
@@ -294,5 +305,5 @@ export function parking(scene, data, field, buildings, ground, fences) {
     list.forEach((mat, j) => m.setMatrixAt(j, mat))
     scene.add(m)
   })
-  return { stalls: used.length, cars: sets[9].length, illustrativeAccessible: sets[11].length }
+  return { stalls, cars: sets[9].length, illustrativeAccessible: sets[11].length }
 }

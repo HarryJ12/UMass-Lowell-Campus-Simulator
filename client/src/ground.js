@@ -4,12 +4,13 @@
 // steps and roads as round-capped strokes of their real width. Variation at two scales (big soft patches, small dabs)
 // keeps large lawns from reading as flat fills. A second, coarse mask (1 px per metre) records where trees must not
 // grow (paths, roads, water, pitches, paving); trees.js asks it through blocked(x, z).
+import { yieldIfBusy } from './startup.js'
 import { paint, paintDetail } from './groundPaint.js'
 import * as THREE from 'three'
 import { U, palette } from './look.js'
 import { toPts, rng } from './geom.js'
 
-export function paintGround(data, field, renderer, preload = false) {
+export async function paintGround(data, field, renderer, preload = false) {
   const s = Math.min(
     2,
     (matchMedia('(pointer:coarse)').matches ? 2048 : 4096) / Math.max(field.W, field.D),
@@ -22,6 +23,7 @@ export function paintGround(data, field, renderer, preload = false) {
   ctx.fillRect(0, 0, canvas.width, canvas.height)
   paint(ctx, data, field, s, false, palette)
   // variation: big soft patches, then small dabs, both faint so the palette still reads
+  await yieldIfBusy()
   const r = rng(1)
   for (let i = 0; i < (canvas.width * canvas.height) / 9000; i++) {
     const x = r() * canvas.width,
@@ -38,6 +40,7 @@ export function paintGround(data, field, renderer, preload = false) {
     ctx.fillRect(r() * canvas.width, r() * canvas.height, 1 + r() * 2 * s, 1 + r() * 2 * s)
   }
   // Regenerate projected silhouettes only when the solar vector changes.
+  await yieldIfBusy()
   const base = document.createElement('canvas')
   base.width = canvas.width
   base.height = canvas.height
@@ -98,11 +101,13 @@ export function paintGround(data, field, renderer, preload = false) {
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy()
 
   // tree mask, 1 px per metre
+  await yieldIfBusy()
   const m = document.createElement('canvas')
   m.width = Math.ceil(field.W)
   m.height = Math.ceil(field.D)
   const mc = m.getContext('2d', { willReadFrequently: true })
   paint(mc, data, field, 1, true, palette)
+  await yieldIfBusy()
   const px = mc.getImageData(0, 0, m.width, m.height).data
   const blocked = (x, z) => {
     const i = Math.floor(x - field.x0),

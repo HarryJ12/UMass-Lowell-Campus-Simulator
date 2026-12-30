@@ -1,3 +1,4 @@
+import { yieldIfBusy } from './startup.js'
 import { driveGrade } from './cushing.js'
 // terrain.js: the ground mesh and heightAt(x, z), which must agree exactly.
 //
@@ -126,18 +127,41 @@ function turf() {
   return texture
 }
 
-export function terrainGeometry(field) {
+export async function terrainGeometry(field) {
   const { grid, x0, z0, W, D, sx, sz, cx, cz } = field
-  const pos = [],
-    idx = []
+  // The grid, refined patch and horizon apron all have known sizes.
+  // Write directly into GPU-ready buffers instead of copying growing JS arrays.
+  const row = sx + 1,
+    patch = field.patch
+  const rim = 2 * (sx + sz)
+  const extra = patch ? patch.nx * patch.nz : 0
+  const refined = patch
+    ? (patch.nx - 1) * (patch.nz - 1) - (patch.i1 - patch.i0) * (patch.j1 - patch.j0)
+    : 0
+  const pos = new Float32Array(3 * (row * (sz + 1) + extra + rim))
+  const idx = new Uint32Array(6 * (sx * sz + refined + rim))
+  let vertex = 0,
+    index = 0
+  function point(x, y, z) {
+    pos[vertex++] = x
+    pos[vertex++] = y
+    pos[vertex++] = z
+  }
+  function quad(a, b, c, d) {
+    idx[index++] = a
+    idx[index++] = b
+    idx[index++] = c
+    idx[index++] = b
+    idx[index++] = d
+    idx[index++] = c
+  }
   for (let j = 0; j <= sz; j++)
     for (let i = 0; i <= sx; i++) {
       const x = x0 + i * cx,
         z = z0 + j * cz
-      pos.push(x, grid(x, z), z)
+      point(x, grid(x, z), z)
     }
-  const row = sx + 1,
-    patch = field.patch
+  await yieldIfBusy()
   for (let j = 0; j < sz; j++)
     for (let i = 0; i < sx; i++) {
       if (patch && i >= patch.i0 && i < patch.i1 && j >= patch.j0 && j < patch.j1) continue
@@ -145,17 +169,17 @@ export function terrainGeometry(field) {
         b = a + 1,
         c = a + row,
         d = c + 1
-      idx.push(a, c, b, c, d, b) // diagonal c-b: heightAt() splits the same way
+      quad(a, c, b, d) // diagonal c-b: heightAt() splits the same way
     }
   if (patch) {
     const { nx, nz, px, pz, dx, dz, h } = patch,
-      start = pos.length / 3
+      start = vertex / 3
     for (let j = 0; j < nz; j++)
       for (let i = 0; i < nx; i++) {
         const k = j * nx + i,
           a = start + k
-        pos.push(px + i * dx, h[k], pz + j * dz)
-        if (i < nx - 1 && j < nz - 1) idx.push(a, a + nx, a + 1, a + nx, a + nx + 1, a + 1)
+        point(px + i * dx, h[k], pz + j * dz)
+        if (i < nx - 1 && j < nz - 1) quad(a, a + nx, a + 1, a + nx + 1)
       }
   }
   // apron: every border vertex is pushed 8 km straight out at its own height, so the ground runs on to the horizon
@@ -165,7 +189,7 @@ export function terrainGeometry(field) {
   for (let j = 1; j <= sz; j++) ring.push(j * row + sx)
   for (let i = sx - 1; i >= 0; i--) ring.push(sz * row + i)
   for (let j = sz - 1; j >= 1; j--) ring.push(j * row)
-  const base = pos.length / 3,
+  const base = vertex / 3,
     mx = x0 + W / 2,
     mz = z0 + D / 2
   ring.forEach((v) => {
@@ -173,26 +197,28 @@ export function terrainGeometry(field) {
       z = pos[v * 3 + 2]
     const ox = Math.abs(x - mx) > W / 2 - 0.01 ? Math.sign(x - mx) : 0,
       oz = Math.abs(z - mz) > D / 2 - 0.01 ? Math.sign(z - mz) : 0
-    pos.push(x + ox * 8000, pos[v * 3 + 1], z + oz * 8000)
+    point(x + ox * 8000, pos[v * 3 + 1], z + oz * 8000)
   })
   ring.forEach((v, k) => {
     const w = ring[(k + 1) % ring.length],
       s0 = base + k,
       s1 = base + ((k + 1) % ring.length)
-    idx.push(v, w, s0, w, s1, s0)
+    quad(v, w, s0, s1)
   })
 
+  await yieldIfBusy()
   const geo = new THREE.BufferGeometry()
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  geo.setIndex(idx)
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+  geo.setIndex(new THREE.BufferAttribute(idx, 1))
   geo.computeVertexNormals()
   return geo
 }
 
-export function buildTerrain(field, ground, lawnFocus) {
+export async function buildTerrain(field, ground, lawnFocus) {
   const { x0, z0, W, D, sx, sz, cx, cz } = field,
     row = sx + 1
-  const geo = terrainGeometry(field)
+  const geo = await terrainGeometry(field)
+  await yieldIfBusy()
   const revision = new URL(import.meta.url).search
   const surface = new THREE.TextureLoader().load('data/surface.png' + revision)
   surface.wrapS = surface.wrapT = THREE.RepeatWrapping
@@ -419,10 +445,12 @@ export function buildTerrain(field, ground, lawnFocus) {
   const group = new THREE.Group()
   group.add(mesh)
   // Water fragments only occur in cells touching the explicit mask.
+  await yieldIfBusy()
   const wet = [],
     tw = field.channel.image.width,
     buf = field.channel.image.data
-  for (let j = 0; j < sz; j++)
+  for (let j = 0; j < sz; j++) {
+    if (j % 32 === 0) await yieldIfBusy()
     for (let i = 0; i < sx; i++) {
       let found = false
       for (let z = Math.floor(j * cz); z <= Math.ceil((j + 1) * cz) && !found; z++)
@@ -436,17 +464,23 @@ export function buildTerrain(field, ground, lawnFocus) {
         wet.push(a, a + row, a + 1, a + row, a + row + 1, a + 1)
       }
     }
+  }
+  // Both water passes use the same cells. Sample each referenced vertex once.
+  await yieldIfBusy()
+  const waterIndex = new THREE.BufferAttribute(new Uint32Array(wet), 1)
+  const levels = new Map()
+  const positions = geo.attributes.position
+  for (const i of wet) {
+    if (!levels.has(i)) levels.set(i, field.level(positions.getX(i), positions.getZ(i)))
+  }
   for (const pass of [1, 2]) {
+    await yieldIfBusy()
     const g = new THREE.BufferGeometry(),
       p = geo.attributes.position.clone()
     g.setAttribute('position', p)
     g.setAttribute('normal', geo.attributes.normal)
-    g.setIndex(wet)
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i),
-        z = p.getZ(i)
-      p.setY(i, field.level(x, z) - (pass === 2 ? 5.5 : 0))
-    }
+    g.setIndex(waterIndex)
+    for (const [i, level] of levels) p.setY(i, level - (pass === 2 ? 5.5 : 0))
     const m = new THREE.ShaderMaterial({
       defines: { uPass: pass.toFixed(1) },
       uniforms: { ...mat.uniforms },
@@ -456,6 +490,7 @@ export function buildTerrain(field, ground, lawnFocus) {
     })
     group.add(new THREE.Mesh(g, m))
   }
+  await yieldIfBusy()
   group.add(lawnBlades(field, geo.attributes.position.array, mat.uniforms, lawnFocus))
   return group
 }

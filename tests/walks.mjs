@@ -44,7 +44,7 @@ const ctx = new Proxy(
 globalThis.document = { createElement: () => ({ getContext: () => ctx }) }
 globalThis.addEventListener = () => {}
 const lines = JSON.parse(read('data/routes.json'))
-const city = streets(scene, data, field, buildings, lines)
+const city = await streets(scene, data, field, buildings, lines)
 const clear = roadClearance(data.paths)
 const markup = read('index.html')
 assert.deepEqual(

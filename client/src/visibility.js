@@ -1,14 +1,16 @@
+import { yieldIfBusy } from './startup.js'
 import * as T from 'three'
 
 // Keep source geometry and engine-computed normals intact. Only change which
 // triangles of the large, static, world-space batches are submitted each frame.
-function partition(mesh) {
+async function partition(mesh) {
   const geo = mesh.geometry,
     pos = geo.attributes.position,
     idx = geo.index?.array
   const count = idx?.length || pos.count
   const bins = new Map()
   for (let k = 0; k < count; k += 3) {
+    if (k % 98304 === 0) await yieldIfBusy()
     const a = idx ? idx[k] : k,
       b = idx ? idx[k + 1] : k + 1,
       c = idx ? idx[k + 2] : k + 2
@@ -26,11 +28,18 @@ function partition(mesh) {
   if (bins.size === 1) return () => {}
   mesh.updateWorldMatrix(true, false)
   const v = new T.Vector3()
+  const bounds = new T.Box3()
   for (const cell of bins.values()) {
+    await yieldIfBusy()
     cell.list = new Uint32Array(cell.list)
     for (const i of cell.list) cell.box.expandByPoint(v.fromBufferAttribute(pos, i))
+    bounds.union(cell.box)
     cell.box.applyMatrix4(mesh.matrixWorld).expandByScalar(2)
   }
+  // Reuse bounds computed for culling instead of scanning the complete
+  // geometry again during the first render.
+  geo.boundingBox = bounds
+  geo.boundingSphere = bounds.getBoundingSphere(new T.Sphere())
   const cells = Array.from(bins.values())
   const index = new T.BufferAttribute(new Uint32Array(count), 1).setUsage(T.DynamicDrawUsage)
   geo.setIndex(index)
@@ -126,14 +135,15 @@ function cluster(mesh) {
   }
 }
 
-export function visibility(scene, land) {
+export async function visibility(scene, land) {
   const jobs = []
   for (const mesh of [...scene.children, ...land.children]) {
     if (!mesh.isMesh) continue
+    await yieldIfBusy()
     if (mesh.isInstancedMesh && (mesh.count >= 60 || mesh.userData.proxy) && !mesh.instanceColor)
       jobs.push(cluster(mesh))
     else if (!mesh.isInstancedMesh && mesh.geometry.attributes.position.count > 40000)
-      jobs.push(partition(mesh))
+      jobs.push(await partition(mesh))
   }
   const frustum = new T.Frustum(),
     matrix = new T.Matrix4(),

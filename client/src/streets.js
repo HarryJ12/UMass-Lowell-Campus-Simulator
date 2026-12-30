@@ -1,3 +1,4 @@
+import { yieldIfBusy } from './startup.js'
 import { trafficSignals } from './signals.js'
 import { railPath, railAt } from './grinds.js'
 import { addMonuments } from './monuments.js'
@@ -68,7 +69,7 @@ function makeBus(color) {
   return bus
 }
 
-export function streets(scene, data, field, buildings, lines) {
+export async function streets(scene, data, field, buildings, lines) {
   const { heightAt, x0, z0, W, D } = field
   // Rasterize the water and clear passages on mapped paths and bridges.
   const mask = document.createElement('canvas')
@@ -86,6 +87,7 @@ export function streets(scene, data, field, buildings, lines) {
     }
     ctx.fill('evenodd')
   }
+  await yieldIfBusy()
   const isWater = ctx.getImageData(0, 0, mask.width, mask.height).data
   const pixel = (x, z) => 4 * (Math.floor(z - z0) * mask.width + Math.floor(x - x0))
   const lamps = pieces(),
@@ -197,18 +199,22 @@ export function streets(scene, data, field, buildings, lines) {
     ctx.lineWidth = e.width + 1.3
     ctx.stroke()
   }
+  await yieldIfBusy()
   const water = ctx.getImageData(0, 0, mask.width, mask.height).data
-  channels(field, mask, isWater, water, scene)
+  await yieldIfBusy()
+  await channels(field, mask, isWater, water, scene)
   // The raw river mask also covers bridges. Only open channels trigger a splash.
   field.openWater = (x, z) => field.wet(x, z) && !!water[pixel(x, z)] && !deckAllows(x, z, false)
+  await yieldIfBusy()
   const booths = new Map(),
-    fences = fenceNetwork(scene, data, field, buildings)
+    fences = await fenceNetwork(scene, data, field, buildings)
   const slide = buildings.slideFence
   buildings.slideFence = (pos, v, x, z) => {
     slide(pos, v)
     slideHowe(pos, v, x, z)
     canal.slide(pos, v, x, z)
   }
+  await yieldIfBusy()
   const eastBlocked = eastFurniture(scene, heightAt, buildings.obstacles)
   function allowed(x, z) {
     const margin = buildings.atEntry(x, z) ? 0.25 : 3
@@ -232,11 +238,14 @@ export function streets(scene, data, field, buildings, lines) {
     return false
   }
 
+  await yieldIfBusy()
   villageEntry(scene, buildings.obstacles)
   athletics(scene, heightAt, buildings.obstacles)
+  await yieldIfBusy()
   northDetails(scene, heightAt, buildings.obstacles)
   addMonuments(scene, heightAt, buildings.obstacles)
   fieldHouses(scene, heightAt, buildings.obstacles)
+  await yieldIfBusy()
   const lighting = streetLights(
     data.paths,
     field,
@@ -254,7 +263,9 @@ export function streets(scene, data, field, buildings, lines) {
       Math.hypot(d - b, c - a) / 2,
       0.07,
     )
+  await yieldIfBusy()
   hoops(scene, heightAt, solids)
+  await yieldIfBusy()
   lighting.howe = howeModel(scene, field, solids)
   serviceWalk(scene, field)
   for (const [x, z] of lighting.accepted) solids?.post(x, z)
@@ -263,6 +274,7 @@ export function streets(scene, data, field, buildings, lines) {
     for (const box of b.forecourt || []) solids?.box(...box)
     for (const box of b.arcade?.solids || []) solids?.box(...box)
   }
+  await yieldIfBusy()
   const lampPositions = lighting.accepted
   const lamp = lamps.mesh(),
     lights = new T.InstancedMesh(lamp.geometry, lamp.material, lampPositions.length)
@@ -334,10 +346,13 @@ export function streets(scene, data, field, buildings, lines) {
     data.paths.some((p) => p.k === 'road' && toPts(p.p).some(([x, z]) => isWater[pixel(x, z)]))
   )
     scene.add(rail.mesh())
+  await yieldIfBusy()
   furnish(scene, heightAt, solids)
   tourFurniture(scene, heightAt, lighting.tour, solids)
+  await yieldIfBusy()
   const cars = [],
     crowd = traffic(scene, data, buildings, heightAt, allowed, lines, cars)
+  await yieldIfBusy()
   const stops = [],
     makeLane = shuttleLanes(data.paths)
   for (const line of lines) {
@@ -385,6 +400,7 @@ export function streets(scene, data, field, buildings, lines) {
       stops.push({ ...s, x: ax, z: az, line })
     })
   }
+  await yieldIfBusy()
   const signals = trafficSignals(scene, heightAt, buildings.obstacles, data.paths)
   const motor = streetCars(scene, lines, makeLane, heightAt, crowd.people, signals)
   cars.push(...motor.cars)
