@@ -1,3 +1,4 @@
+import { yieldIfBusy } from './startup.js'
 import { compact } from './compact.js'
 import { cornerPoint, cornerTrees } from './riversideCorner.js'
 // trees.js: instanced trees.
@@ -218,7 +219,7 @@ function prototypes() {
   return [broad, conifer, compact(bare), compact(twigs), pine, winter]
 }
 
-export function buildTrees(data, heightAt, buildings, ground) {
+export async function buildTrees(data, heightAt, buildings, ground) {
   const r = rng(42),
     pts = []
   const inBuilding = (x, z) =>
@@ -264,6 +265,7 @@ export function buildTrees(data, heightAt, buildings, ground) {
       }
   }
 
+  await yieldIfBusy()
   const occupied = new Set(pts.map(([x, z]) => Math.round(x / 6) + ',' + Math.round(z / 6)))
   for (const [x, z, h] of data.canopy.concat(data.fringe || [])) {
     const key = Math.round(x / 6) + ',' + Math.round(z / 6)
@@ -345,6 +347,7 @@ export function buildTrees(data, heightAt, buildings, ground) {
   }
   // Seed one leaf-out order. Evergreens count toward the annual minimum.
   // Grouping by rank within each cell lets dates change only instance counts.
+  await yieldIfBusy()
   const species = rng(8832),
     firs = [],
     early = [],
@@ -385,12 +388,14 @@ export function buildTrees(data, heightAt, buildings, ground) {
   ground.shadeTrees.push(...pts)
 
   // one InstancedMesh per prototype per cell
+  await yieldIfBusy()
   const protos = prototypes(),
     material = solidMaterial(),
     cells = new Map()
   material.defines.BOTANICAL = 1
   material.uniforms.uTwig = { value: twig() }
   material.side = THREE.DoubleSide
+  await yieldIfBusy()
   const evergreen = solidMaterial()
   evergreen.defines.EVERGREEN = 1
   evergreen.side = THREE.DoubleSide

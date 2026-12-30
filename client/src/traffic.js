@@ -1,3 +1,4 @@
+import { yieldIfBusy } from './startup.js'
 import { roadClearance } from './curbs.js'
 import { characterScale, student, cycle } from './rider.js'
 import { inside, rng, toPts } from './geom.js'
@@ -44,7 +45,7 @@ export function shuttleContact(pos, r, bus) {
   return { nx: c * a + s * b, nz: c * b - s * a, depth }
 }
 
-export function traffic(scene, data, buildings, heightAt, allowed, lines, cars = []) {
+export async function traffic(scene, data, buildings, heightAt, allowed, lines, cars = []) {
   const random = rng(73),
     clear = roadClearance(data.paths)
   // Check the final scene, after shelters and parked cars have been placed.
@@ -107,7 +108,9 @@ export function traffic(scene, data, buildings, heightAt, allowed, lines, cars =
     return spans
   }
   const modes = ['Walk', 'Walk', 'Walk', 'Walk', 'Walk', 'Walk', 'Walk', 'Bike', 'Scooter', 'Bike']
-  const people = modes.map((mode, i) => {
+  const people = []
+  for (const [i, mode] of modes.entries()) {
+    await yieldIfBusy()
     const actor = student({
       gender: i % 2 ? 'woman' : 'man',
       outfit: i % 4 < 2 ? 'hoodie' : 'jacket',
@@ -126,8 +129,8 @@ export function traffic(scene, data, buildings, heightAt, allowed, lines, cars =
       actor.root.add(actor.vehicle)
     }
     actor.radius = actor.vehicle ? radius(actor.mode, actor.root.scale.x) : 0.34
-    return actor
-  })
+    people.push(actor)
+  }
   function free(x, z) {
     return (
       clear(x, z, 0.08) &&

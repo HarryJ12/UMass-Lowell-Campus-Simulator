@@ -1,4 +1,4 @@
-import { area, centroid, closest, inside, toPts } from './geom.js'
+import { area, centroid, closest, Grid, inside, toPts } from './geom.js'
 
 // Local metres traced from the annotated full map and the Riverside inset.
 // Keep the river crossings, shuttle corridors and the whole South campus.
@@ -106,6 +106,18 @@ w734866420 w734866421
     .split(/\s+/),
 )
 export function selectCampus(data, directory, landmarks, skyline) {
+  // Only edges within 110 metres can affect a tree or building selection.
+  const edges = new Grid(128)
+  for (const [i, [x, z]] of boundary.entries()) {
+    const [u, v] = boundary[(i + 1) % boundary.length]
+    edges.add(
+      [x, z, u, v],
+      Math.min(x, u) - 110,
+      Math.min(z, v) - 110,
+      Math.max(x, u) + 110,
+      Math.max(z, v) + 110,
+    )
+  }
   const keep = (b) =>
     directory[b.id] ||
     landmarks[b.id] ||
@@ -113,9 +125,7 @@ export function selectCampus(data, directory, landmarks, skyline) {
     toPts(b.rings[0]).every(
       ([x, z]) =>
         inside(polygons[0], x, z) &&
-        boundary.every(
-          ([a, c], i) => closest(x, z, a, c, ...boundary[(i + 1) % boundary.length])[2] > 25,
-        ),
+        edges.at(x, z).every(([a, b, c, d]) => closest(x, z, a, b, c, d)[2] > 25),
     )
   const source = data.buildings
   data.buildings = source.filter(keep)
@@ -145,9 +155,7 @@ export function selectCampus(data, directory, landmarks, skyline) {
     data.fringe = data.canopy.filter(
       ([x, z]) =>
         !onCampus(x, z) &&
-        boundary.some(
-          ([a, b], i) => closest(x, z, a, b, ...boundary[(i + 1) % boundary.length])[2] < 110 ** 2,
-        ),
+        edges.at(x, z).some(([a, b, c, d]) => closest(x, z, a, b, c, d)[2] < 110 ** 2),
     )
   }
   data.areas = data.areas.filter(

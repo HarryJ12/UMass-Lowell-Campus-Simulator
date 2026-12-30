@@ -1,3 +1,4 @@
+import { yieldIfBusy } from './startup.js'
 import * as T from 'three'
 import { U } from './look.js'
 
@@ -131,7 +132,71 @@ export function display({ renderer, scene, camera }, prefs) {
     lite = material(composite, { LITE: 1 })
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), full)
   quad.frustumCulled = false
-  return function draw() {
+  async function warmView() {
+    // Upload large static textures in batches before the first scene draw.
+    scene.updateMatrixWorld()
+    camera.updateMatrixWorld()
+    const frustum = new T.Frustum().setFromProjectionMatrix(
+      new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    )
+    const textures = new Set()
+    const objects = []
+    scene.traverseVisible((object) => {
+      const material = object.material
+      if (!material || (!object.isMesh && !object.isPoints)) return
+      if (object.frustumCulled && !frustum.intersectsObject(object)) return
+      if (!camera.layers.test(object.layers)) return
+      objects.push(object)
+      if (material.map) textures.add(material.map)
+      for (const uniform of Object.values(material.uniforms || {})) {
+        if (uniform.value?.isTexture) textures.add(uniform.value)
+      }
+    })
+    for (const texture of textures) {
+      const image = texture.image
+      if (
+        !texture.isTexture ||
+        texture.isRenderTargetTexture ||
+        texture.isDepthTexture ||
+        !image ||
+        !texture.version ||
+        image.width * image.height < 65536 ||
+        image.complete === false
+      )
+        continue
+      await yieldIfBusy()
+      renderer.initTexture(texture)
+    }
+
+    // The HDR target is still 1 x 1. Use it to let the GPU prepare small
+    // batches of visible geometry without ever presenting a partial frame.
+    // Restore all render state before the browser gets control back.
+    const previewLayer = 31
+    for (let first = 0; first < objects.length;) {
+      await yieldIfBusy()
+      const start = first
+      let vertices = 0
+      while (first < objects.length && first - start < 8 && vertices < 60000) {
+        vertices += objects[first++].geometry.attributes.position?.count || 0
+      }
+      const batch = objects.slice(start, first)
+      const masks = batch.map((object) => object.layers.mask)
+      const view = camera.layers.mask
+      const previous = renderer.getRenderTarget()
+      try {
+        camera.layers.set(previewLayer)
+        for (const object of batch) object.layers.enable(previewLayer)
+        renderer.setRenderTarget(target)
+        renderer.render(scene, camera)
+      } finally {
+        renderer.setRenderTarget(previous)
+        camera.layers.mask = view
+        batch.forEach((object, i) => (object.layers.mask = masks[i]))
+      }
+    }
+  }
+
+  function draw() {
     renderer.getDrawingBufferSize(size)
     const lean = prefs.quality === 2 || prefs.quality === 4
     target.setSize(size.x, size.y)
@@ -157,4 +222,5 @@ export function display({ renderer, scene, camera }, prefs) {
       renderer.setRenderTarget(previous)
     }
   }
+  return { draw, warmView }
 }

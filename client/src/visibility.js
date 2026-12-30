@@ -142,7 +142,10 @@ export async function visibility(scene, land) {
     await yieldIfBusy()
     if (mesh.isInstancedMesh && (mesh.count >= 60 || mesh.userData.proxy) && !mesh.instanceColor)
       jobs.push(cluster(mesh))
-    else if (!mesh.isInstancedMesh && mesh.geometry.attributes.position.count > 40000)
+    else if (
+      !mesh.isInstancedMesh &&
+      (mesh.geometry.attributes.position.count > 40000 || mesh.geometry.index?.count > 120000)
+    )
       jobs.push(await partition(mesh))
   }
   const frustum = new T.Frustum(),

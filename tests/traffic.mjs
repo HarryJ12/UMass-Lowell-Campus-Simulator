@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { traffic, shuttleContact } from '../dist/src/traffic.js'
 
-export function checkTraffic({ T, createPlayer, city, lines }) {
+export async function checkTraffic({ T, createPlayer, city, lines }) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera()
   const buildings = { grid: { at: () => [] } },
@@ -12,7 +12,7 @@ export function checkTraffic({ T, createPlayer, city, lines }) {
   const bus = new T.Group(),
     dt = 1 / 60
   const paths = Array.from({ length: 12 }, (_, i) => ({ k: 'path', p: [i * 15, 0, i * 15, 60] }))
-  const crowd = traffic(scene, { paths }, buildings, heightAt, allowed, [{ bus }])
+  const crowd = await traffic(scene, { paths }, buildings, heightAt, allowed, [{ bus }])
   for (const actor of crowd.people) {
     assert(actor.root.scale.y >= 0.89 * 0.7 && actor.root.scale.y <= 1.03 * 0.7)
   }
@@ -80,7 +80,7 @@ export function checkTraffic({ T, createPlayer, city, lines }) {
   // A yielding shuttle elsewhere on campus must never brace the player.
   const vehicle = new T.Group()
   Object.assign(vehicle.userData, { halfWidth: 0.97, halfLength: 2.15 })
-  const road = traffic(
+  const road = await traffic(
     scene,
     { paths: [] },
     buildings,
@@ -106,7 +106,7 @@ export function checkTraffic({ T, createPlayer, city, lines }) {
   Object.assign(state, { resolve: crowd.resolve, dy: -0.7 })
   // Mount other students on suitable campus paths and verify the rolling
   // wheels, forward motion, clear endpoints and reaction to the player.
-  const mixed = traffic(
+  const mixed = await traffic(
     scene,
     { paths: paths.map((p) => ({ ...p, w: 3 })) },
     buildings,

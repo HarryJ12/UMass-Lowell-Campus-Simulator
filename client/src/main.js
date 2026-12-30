@@ -24,6 +24,7 @@ const $ = (id) => document.getElementById(id)
 let progress = 0
 const bar = (p, text) => {
   if ($('loading').classList.contains('error')) return
+  if (!text && Math.round(p * 100) <= Math.round(progress * 100)) return
   progress = Math.max(progress, p)
   $('bar').style.transform = 'scaleX(' + progress + ')'
   const percent = Math.round(progress * 100)
@@ -147,7 +148,7 @@ async function main() {
   await tick()
   const landmarks = await buildLandmarks(buildings.records, heightAt)
   await yieldIfBusy()
-  const entrances = buildEntrances(buildings, landmarks, field, plans, directory)
+  const entrances = await buildEntrances(buildings, landmarks, field, plans, directory)
   // Paint the short last stretch without adding inferred paths to navigation.
   bar(0.74, 'Drawing roads and paths')
   await tick()
@@ -165,7 +166,8 @@ async function main() {
 
   bar(0.8, 'Adding trees and sky')
   await tick()
-  const trees = buildTrees(data, heightAt, buildings, ground)
+  const trees = await buildTrees(data, heightAt, buildings, ground)
+  await yieldIfBusy()
   const sky = buildSky()
   scene.add(trees.group, sky.mesh)
   // Start compiling static shaders while the CPU builds roads and waterways.

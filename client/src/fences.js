@@ -165,6 +165,7 @@ export async function fenceNetwork(scene, data, field, buildings) {
     for (let i = 1; i < line.length; i++) span('iron', 1.23, ...line[i - 1], ...line[i], true)
   for (const line of bankRails)
     for (let i = 1; i < line.length; i++) span('bank', 1.22, ...line[i - 1], ...line[i])
+  await yieldIfBusy()
   sportsFences(span)
   // A continuous chain-link perimeter, with higher screens behind home.
   const softball = data.areas.find((a) => a.k === 'pitch' && a.rings[0][0] === -1349.2)
@@ -182,6 +183,7 @@ export async function fenceNetwork(scene, data, field, buildings) {
   ])
   const bank = (a, b) => span('bank', 1.22, ...a, ...b)
   for (const run of shorelines) {
+    await yieldIfBusy()
     const line = toPts(run)
     for (let i = 1; i < line.length; i++) {
       const a = line[i - 1],
@@ -224,7 +226,7 @@ export async function fenceNetwork(scene, data, field, buildings) {
           : p
     runs.push(['wire', 1.77, line])
   }
-  const lots = lotPerimeters(data)
+  const lots = await lotPerimeters(data)
   for (const lot of lots)
     runs.push(lot.closed ? ['works', 2.25, lot.p, lot] : ['lot', 1.4, lot.p, lot])
   const existing = new Grid(12)

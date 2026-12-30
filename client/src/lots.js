@@ -1,3 +1,4 @@
+import { yieldIfBusy } from './startup.js'
 import { onCampus } from './campus.js'
 import { area, closest, Grid, inside, toPts } from './geom.js'
 
@@ -21,7 +22,7 @@ export function isLot(a) {
 
 // A closed ring per lot. Where a road envelope overlaps an edge running
 // alongside it, set the fence back on the lot side instead of losing a side.
-export function lotPerimeters(data) {
+export async function lotPerimeters(data) {
   const routes = new Grid(20)
   for (const { p, w, paintWidth, k } of data.paths) {
     const width = (paintWidth ?? w) * 0.5 + 0.36
@@ -40,6 +41,7 @@ export function lotPerimeters(data) {
   }
   const lots = []
   for (const lot of data.areas.filter(isLot)) {
+    await yieldIfBusy()
     const ring = toPts(lot.rings[0]),
       side = Math.sign(area(ring))
     if (lot.surface === 'construction') {
@@ -61,16 +63,19 @@ export function lotPerimeters(data) {
         const px = x + ((u - x) * j) / n,
           pz = z + ((v - z) * j) / n
         let inset = 0
-        for (const { a, b, c, d, width, road } of routes.at(px, pz)) {
+        const nearby = routes.at(px, pz)
+        const penalty = nearby.length && !onCampus(px, pz) ? 100 : 0
+        for (const { a, b, c, d, width, road } of nearby) {
           const [qx, qz, d2] = closest(px, pz, a, b, c, d),
             dist = Math.sqrt(d2)
-          const across = Math.abs((c - a) * nx + (d - b) * nz) / Math.hypot(c - a, d - b)
-          if (dist < width && across <= 0.44) {
+          if (
+            dist < width &&
+            Math.abs((c - a) * nx + (d - b) * nz) / Math.hypot(c - a, d - b) <= 0.44
+          ) {
             const offset = (px - qx) * nx + (pz - qz) * nz
             if (offset > -0.4) inset = Math.max(inset, width - offset + 0.18)
           }
-          const score =
-            dist - width + (road ? 0 : 3) + (len < 5 ? 5 : 0) + (onCampus(px, pz) ? 0 : 100)
+          const score = dist - width + (road ? 0 : 3) + (len < 5 ? 5 : 0) + penalty
           if (score < best) {
             best = score
             gate = [px, pz]

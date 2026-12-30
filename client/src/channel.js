@@ -1,3 +1,4 @@
+import { buildNormals } from './normals.js'
 import { yieldIfBusy } from './startup.js'
 import { canal, underPavedDeck } from './bridgeDecks.js'
 import { underHowe } from './howe.js'
@@ -175,7 +176,7 @@ export async function channels(field, mask, raw, cleared, scene) {
   geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   geo.setIndex(idx)
-  geo.computeVertexNormals()
+  await buildNormals(geo)
   const mat = solidMaterial()
   mat.side = T.DoubleSide
   mat.defines.BANK = 1

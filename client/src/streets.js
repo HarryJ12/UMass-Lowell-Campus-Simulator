@@ -113,7 +113,9 @@ export async function streets(scene, data, field, buildings, lines) {
     ].some(([a, b]) => Math.hypot(a - x, b - z) < 297)
   ctx.globalCompositeOperation = 'destination-out'
   ctx.lineCap = ctx.lineJoin = 'round'
+  let pathIndex = 0
   for (const path of data.paths) {
+    if (pathIndex++ % 128 === 0) await yieldIfBusy()
     if (path.howe || path.canal) continue
     const pts = toPts(path.p)
     ctx.beginPath()
@@ -244,6 +246,7 @@ export async function streets(scene, data, field, buildings, lines) {
   await yieldIfBusy()
   northDetails(scene, heightAt, buildings.obstacles)
   addMonuments(scene, heightAt, buildings.obstacles)
+  await yieldIfBusy()
   fieldHouses(scene, heightAt, buildings.obstacles)
   await yieldIfBusy()
   const lighting = streetLights(
@@ -266,7 +269,7 @@ export async function streets(scene, data, field, buildings, lines) {
   await yieldIfBusy()
   hoops(scene, heightAt, solids)
   await yieldIfBusy()
-  lighting.howe = howeModel(scene, field, solids)
+  lighting.howe = await howeModel(scene, field, solids)
   serviceWalk(scene, field)
   for (const [x, z] of lighting.accepted) solids?.post(x, z)
   for (const b of buildings.records) {
@@ -351,7 +354,7 @@ export async function streets(scene, data, field, buildings, lines) {
   tourFurniture(scene, heightAt, lighting.tour, solids)
   await yieldIfBusy()
   const cars = [],
-    crowd = traffic(scene, data, buildings, heightAt, allowed, lines, cars)
+    crowd = await traffic(scene, data, buildings, heightAt, allowed, lines, cars)
   await yieldIfBusy()
   const stops = [],
     makeLane = shuttleLanes(data.paths)

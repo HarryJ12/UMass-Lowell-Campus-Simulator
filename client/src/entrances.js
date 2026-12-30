@@ -1,3 +1,4 @@
+import { yieldIfBusy } from './startup.js'
 import { arenaSteps } from './landmarks/tsongas.js'
 import { railPath, railAt } from './grinds.js'
 import { lydonGarden } from './lydonGarden.js'
@@ -189,7 +190,7 @@ function nameplates(rows) {
   return new T.Mesh(mergeGeometries(panels), new T.MeshBasicMaterial({ map }))
 }
 
-export function buildEntrances(buildings, landmarks, { heightAt }, plans, directory = {}) {
+export async function buildEntrances(buildings, landmarks, { heightAt }, plans, directory = {}) {
   const signs = []
   const walks = []
   const grid = new Grid(12),
@@ -226,7 +227,9 @@ export function buildEntrances(buildings, landmarks, { heightAt }, plans, direct
     const r = (e.deckWidth ?? e.width) * 0.5 + Math.max(e.end + 2, 8)
     grid.add(e, e.x - r, e.z - r, e.x + r, e.z + r)
   }
+  let batch = 0
   for (const b of buildings.records) {
+    if (batch++ % 64 === 0) await yieldIfBusy()
     const p = b.rings[0],
       id = b.id
     if (b.shopDoor) {
@@ -487,6 +490,7 @@ export function buildEntrances(buildings, landmarks, { heightAt }, plans, direct
     if (b.id.startsWith('r21916555')) b.entry = records.get('r21916555_1').entry
   if (signs.length) landmarks.group.add(nameplates(signs))
   for (const [key, list] of batches) {
+    await yieldIfBusy()
     const [type, count] = String(key).split('/')
     const geo =
       typeof key === 'number' ? flight(key) : count ? flight(Number(count), type) : doorway(key)

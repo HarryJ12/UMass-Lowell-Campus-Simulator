@@ -1,3 +1,4 @@
+import { yieldIfBusy } from './startup.js'
 import { railPath, railAt } from './grinds.js'
 import { banner } from './umlMark.js'
 import * as T from 'three'
@@ -234,7 +235,7 @@ function corner(p, field, signs, solids) {
   }
 }
 
-export function howeModel(scene, field, solids) {
+export async function howeModel(scene, field, solids) {
   pawtucket(scene, field, solids)
   const p = pieces(),
     { box, beam } = p,
@@ -245,6 +246,7 @@ export function howeModel(scene, field, solids) {
     start = 1,
     step = (span - 2) / 60
   for (let i = 0; i <= 60; i++) {
+    if (i % 10 === 0) await yieldIfBusy()
     const t = start + i * step,
       u = t + step
     if (i < 60) girder('#797b7e', t, u, 0, -0.44, -0.44, 0.78, edge * 2)
@@ -310,6 +312,7 @@ export function howeModel(scene, field, solids) {
       }
     }
   }
+  await yieldIfBusy()
   const model = p.mesh()
   model.name = 'Richard P. Howe Bridge'
   addToScene(scene, model, howe)

@@ -1,3 +1,4 @@
+import { buildNormals } from './normals.js'
 import { yieldIfBusy } from './startup.js'
 import { driveGrade } from './cushing.js'
 // terrain.js: the ground mesh and heightAt(x, z), which must agree exactly.
@@ -82,7 +83,7 @@ export function makeHeightField(t) {
 // horizon so the edge of the data never shows as a cliff against the sky.
 // A seamless patch of short clustered blades. R holds brightness, GB
 // carry blade direction for grazing light. Mipmaps filter the sloping lawn.
-function turf() {
+async function turf() {
   const N = 512,
     c = document.createElement('canvas'),
     r = rng(2451)
@@ -91,6 +92,7 @@ function turf() {
   brush.fillStyle = '#627f7f'
   brush.fillRect(0, 0, N, N)
   for (let i = 0; i < 9200; i++) {
+    if (i % 1024 === 0) await yieldIfBusy()
     const x = r() * N,
       y = r() * N,
       angle = r() * 6.283,
@@ -155,14 +157,17 @@ export async function terrainGeometry(field) {
     idx[index++] = d
     idx[index++] = c
   }
-  for (let j = 0; j <= sz; j++)
+  for (let j = 0; j <= sz; j++) {
+    if (j % 32 === 0) await yieldIfBusy()
     for (let i = 0; i <= sx; i++) {
       const x = x0 + i * cx,
         z = z0 + j * cz
       point(x, grid(x, z), z)
     }
+  }
   await yieldIfBusy()
-  for (let j = 0; j < sz; j++)
+  for (let j = 0; j < sz; j++) {
+    if (j % 32 === 0) await yieldIfBusy()
     for (let i = 0; i < sx; i++) {
       if (patch && i >= patch.i0 && i < patch.i1 && j >= patch.j0 && j < patch.j1) continue
       const a = j * row + i,
@@ -171,6 +176,7 @@ export async function terrainGeometry(field) {
         d = c + 1
       quad(a, c, b, d) // diagonal c-b: heightAt() splits the same way
     }
+  }
   if (patch) {
     const { nx, nz, px, pz, dx, dz, h } = patch,
       start = vertex / 3
@@ -210,7 +216,7 @@ export async function terrainGeometry(field) {
   const geo = new THREE.BufferGeometry()
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
   geo.setIndex(new THREE.BufferAttribute(idx, 1))
-  geo.computeVertexNormals()
+  await buildNormals(geo)
   return geo
 }
 
@@ -227,7 +233,7 @@ export async function buildTerrain(field, ground, lawnFocus) {
     defines: { uPass: '0.0' },
     uniforms: {
       ...U,
-      uTurf: { value: turf() },
+      uTurf: { value: await turf() },
       uSurface: { value: surface },
       uMirror: { value: null },
       uMirrorStrength: { value: 0 },
@@ -465,22 +471,37 @@ export async function buildTerrain(field, ground, lawnFocus) {
       }
     }
   }
-  // Both water passes use the same cells. Sample each referenced vertex once.
+  // Remap the wet cells to a dense vertex buffer. Neither the river nor
+  // its bed needs to upload the full land grid, bank patch and apron.
   await yieldIfBusy()
-  const waterIndex = new THREE.BufferAttribute(new Uint32Array(wet), 1)
-  const levels = new Map()
-  const positions = geo.attributes.position
-  for (const i of wet) {
-    if (!levels.has(i)) levels.set(i, field.level(positions.getX(i), positions.getZ(i)))
+  const source = []
+  const remap = new Int32Array(row * (sz + 1)).fill(-1)
+  for (let k = 0; k < wet.length; k++) {
+    const i = wet[k]
+    if (remap[i] < 0) remap[i] = source.push(i) - 1
+    wet[k] = remap[i]
+  }
+  const indices = source.length < 65535 ? new Uint16Array(wet) : new Uint32Array(wet)
+  const waterIndex = new THREE.BufferAttribute(indices, 1)
+  const surfacePositions = new THREE.BufferAttribute(new Float32Array(source.length * 3), 3)
+  const bedPositions = new THREE.BufferAttribute(new Float32Array(source.length * 3), 3)
+  const normals = new THREE.BufferAttribute(new Float32Array(source.length * 3), 3)
+  for (let k = 0; k < source.length; k++) {
+    if (k % 8192 === 0) await yieldIfBusy()
+    const i = source[k]
+    const x = geo.attributes.position.getX(i),
+      z = geo.attributes.position.getZ(i)
+    const level = field.level(x, z)
+    surfacePositions.setXYZ(k, x, level, z)
+    bedPositions.setXYZ(k, x, level - 5.5, z)
+    normals.copyAt(k, geo.attributes.normal, i)
   }
   for (const pass of [1, 2]) {
     await yieldIfBusy()
-    const g = new THREE.BufferGeometry(),
-      p = geo.attributes.position.clone()
-    g.setAttribute('position', p)
-    g.setAttribute('normal', geo.attributes.normal)
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', pass === 1 ? surfacePositions : bedPositions)
+    g.setAttribute('normal', normals)
     g.setIndex(waterIndex)
-    for (const [i, level] of levels) p.setY(i, level - (pass === 2 ? 5.5 : 0))
     const m = new THREE.ShaderMaterial({
       defines: { uPass: pass.toFixed(1) },
       uniforms: { ...mat.uniforms },

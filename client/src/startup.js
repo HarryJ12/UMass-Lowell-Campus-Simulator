@@ -1,6 +1,7 @@
 // Share a budget across nested builders. Yield to the browser's paint and media
 // tasks, without waiting a whole refresh interval after each batch.
-// A posted message avoids the nested timer delay on WebKit.
+// A posted message lets pending paint tasks run before the next batch.
+// A chain of boosted scheduler.yield continuations can starve video paints.
 let channel
 function postTask(resolve) {
   channel ??= new MessageChannel()
@@ -12,7 +13,6 @@ function postTask(resolve) {
 let lastBreak = 0
 export async function yieldIfBusy() {
   if (performance.now() - lastBreak < 10 || typeof window === 'undefined') return
-  if (globalThis.scheduler?.yield) await scheduler.yield()
-  else await new Promise(postTask)
+  await new Promise(postTask)
   lastBreak = performance.now()
 }

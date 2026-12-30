@@ -19,7 +19,7 @@ registerHooks({
   },
 })
 const T = await import('three')
-const { makeHeightField } = await import('../dist/src/terrain.js')
+const { makeHeightField, terrainGeometry } = await import('../dist/src/terrain.js')
 const { createPlayer } = await import('../dist/src/player.js')
 const { streets } = await import('../dist/src/streets.js')
 const { checkTraffic } = await import('./traffic.mjs')
@@ -28,6 +28,12 @@ const data = JSON.parse(read('data/lowell.json'))
 const raw = Uint8Array.from(fs.readFileSync('dist/data/relief.bin')).buffer
 const water = applySurvey(data, JSON.parse(read('data/survey.json')), raw)
 const field = { ...makeHeightField(data.terrain), water: makeHeightField(water).heightAt }
+// Check the batched normals against Three.js on the actual campus mesh.
+const terrain = await terrainGeometry(field)
+const batched = terrain.attributes.normal.array.slice()
+terrain.computeVertexNormals()
+assert.ok(batched.every((value, i) => value === terrain.attributes.normal.array[i]))
+terrain.dispose()
 const scene = new T.Scene(),
   solids = obstacles(),
   buildings = {
@@ -170,7 +176,7 @@ for (const d of schoolDecks)
 // Each movement test has a per-waypoint deadline. Divide the 117 m straight.
 routes.canalBank.splice(-1, 0, [-57.1, -249.95])
 console.log('Movement runs', walkEast(player, { ...routes, ...eastRoutes }))
-checkTraffic({ T, createPlayer, city, lines })
+await checkTraffic({ T, createPlayer, city, lines })
 const { shuttleExit, shuttleContact } = await import('../dist/src/traffic.js')
 const circuits = new Set(city.cars.map((v) => v.route))
 assert.equal(circuits.size, 3)

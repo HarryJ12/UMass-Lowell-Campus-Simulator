@@ -27,8 +27,11 @@ export function applySurvey(data, survey, raster) {
   if (elevations.length !== 2 * n * n) throw Error('Incomplete terrain. Refresh to retry.')
   const { x0, z0 } = data.terrain
   const grid = { x0, z0, nx: n, nz: n, dx: (-2 * x0) / (n - 1), dz: (-2 * z0) / (n - 1) }
-  const heights = (start) =>
-    Float32Array.from(elevations.subarray(start, start + n * n), (v) => v * 0.01)
+  const heights = (start) => {
+    const result = new Float32Array(n * n)
+    for (let i = 0; i < result.length; i++) result[i] = elevations[start + i] * 0.01
+    return result
+  }
   data.terrain = { ...grid, h: heights(0) }
   southWalks(data)
   // Shade trees visible between the two doors and along Health and Social
