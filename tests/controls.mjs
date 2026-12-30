@@ -22,7 +22,7 @@ try {
         return route.fulfill({
           body: fs
             .readFileSync('dist/index.html', 'utf8')
-            .replace(/<script type="module".*?<\/script>/, '')
+            .replace(/<script type="module".*?<\/script>/g, '')
             .replace('id="hud" hidden', 'id="hud"')
             .replace('id="loading"', 'id="loading" hidden'),
           contentType: 'text/html',

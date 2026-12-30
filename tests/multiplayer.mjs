@@ -17,7 +17,7 @@ try {
       const response = await route.fetch()
       await route.fulfill({
         response,
-        body: (await response.text()).replace(/<script type="module".*?<\/script>/, ''),
+        body: (await response.text()).replace(/<script type="module".*?<\/script>/g, ''),
       })
     })
     await p.goto(url, {waitUntil: 'domcontentloaded', timeout: 45000})

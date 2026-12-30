@@ -177,13 +177,22 @@ export function parking(scene, data, field, buildings, ground, fences) {
   access.beam('white', [0.26, 0.067, 0.05], [0.46, 0.067, 0.45], 0.048)
   const models = [...cars, stripe.mesh(), shadow, stop.mesh(), access.mesh()],
     sets = models.map(() => [])
-  const roads = [],
+  // Avoid scanning every street and path for every stall during startup.
+  const roads = new Grid(24),
     aisles = []
   for (const p of data.paths) {
     const q = toPts(p.p)
     for (let i = 1; i < q.length; i++) {
       const segment = [...q[i - 1], ...q[i], p.w]
-      roads.push(segment)
+      const [ax, az, bx, bz, width] = segment
+      const pad = width / 2 + 2.29
+      roads.add(
+        segment,
+        Math.min(ax, bx) - pad,
+        Math.min(az, bz) - pad,
+        Math.max(ax, bx) + pad,
+        Math.max(az, bz) + pad,
+      )
       if (p.k === 'road') aisles.push(segment)
     }
   }
@@ -220,7 +229,7 @@ export function parking(scene, data, field, buildings, ground, fences) {
           continue
         if (used.some(([px, pz]) => Math.hypot(px - a, pz - b) < 2.7)) continue
         if (
-          roads.some(
+          roads.at(a, b).some(
             ([ax, az, bx, bz, width]) =>
               Math.abs(ax - a) < Math.abs(ax - bx) + 12 &&
               Math.abs(az - b) < Math.abs(az - bz) + 12 &&

@@ -53,6 +53,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
               '.json': 'application/json',
               '.woff2': 'font/woff2',
               '.mp4': 'video/mp4',
+              '.webp': 'image/webp',
               '.jpg': 'image/jpeg',
               '.png': 'image/png',
             }[extname(file)] || 'application/octet-stream',

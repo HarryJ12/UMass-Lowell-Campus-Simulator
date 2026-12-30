@@ -356,6 +356,16 @@ a:hover {
 }
 #campusLoop {
   z-index: -2;
+  opacity: 0;
+}
+#campusLoop.playing {
+  opacity: 1;
+}
+#campusLoop::-webkit-media-controls-start-playback-button {
+  display: none;
+}
+#loading.loopFallback {
+  background-image: url('./media/campus-loop.webp'), url('./media/campus-start.jpg?v=1080');
 }
 #loading::before {
   content: '';

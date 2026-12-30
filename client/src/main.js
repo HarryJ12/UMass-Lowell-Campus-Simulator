@@ -1,3 +1,4 @@
+import { releaseVideo } from './loadingVideo.js'
 import { arrive } from './online.js'
 arrive()
 import { buildEntrances } from './entrances.js'
@@ -40,36 +41,7 @@ const tick = () =>
     if (document.hidden) resolve()
     else requestAnimationFrame(() => setTimeout(resolve, 0))
   })
-const video = $('campusLoop')
-// HTML video sources are selected once. If a phone rotates out of portrait
-// while loading, switch to the full frame. Wide footage also covers portrait.
-const wideScreen = matchMedia('(orientation: landscape)')
-function useWideVideo() {
-  if (wideScreen.matches && video.currentSrc.includes('campus-portrait.mp4')) video.load()
-}
-function releaseVideo() {
-  wideScreen.removeEventListener('change', useWideVideo)
-  video.removeEventListener('loadedmetadata', useWideVideo)
-  video.pause()
-  video.replaceChildren()
-  video.removeAttribute('src')
-  video.load()
-  video.hidden = true
-}
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
-if (motion.matches || navigator.connection?.saveData) releaseVideo()
-else {
-  motion.addEventListener(
-    'change',
-    (e) => {
-      if (e.matches) releaseVideo()
-    },
-    { once: true },
-  )
-  wideScreen.addEventListener('change', useWideVideo)
-  video.addEventListener('loadedmetadata', useWideVideo)
-  useWideVideo()
-}
 const fail = (msg) => {
   releaseVideo()
   $('status').textContent = msg
@@ -199,8 +171,12 @@ async function main() {
   bar(0.95, 'Preparing your character')
   await tick()
   const player = createPlayer({ camera, dom: canvas, heightAt: floor, buildings, field })
+  bar(0.96, 'Building the landscape')
+  await tick()
   const land = buildTerrain(field, ground, player.rig.position)
   scene.add(land)
+  bar(0.97, 'Placing parked cars')
+  await tick()
   city.parking = parking(scene, data, field, buildings, ground, city.fences)
   scene.add(player.rig)
   bar(0.98, 'Preparing the first view')

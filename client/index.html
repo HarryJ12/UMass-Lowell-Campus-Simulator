@@ -137,9 +137,9 @@
  </section>
 </div>
 <div id="loading">
- <video id="campusLoop" muted autoplay loop playsinline aria-hidden="true" disablepictureinpicture poster="./media/campus-start.jpg?v=1080">
-  <source media="(orientation: portrait) and (prefers-reduced-motion: no-preference)" src="./media/campus-portrait.mp4?v=1080" type="video/mp4">
-  <source media="(prefers-reduced-motion: no-preference)" src="./media/campus-wide.mp4?v=1080" type="video/mp4">
+ <video id="campusLoop" muted autoplay loop playsinline preload="auto" aria-hidden="true" disablepictureinpicture poster="./media/campus-start.jpg?v=1080">
+  <source media="(orientation: portrait)" src="./media/campus-portrait.mp4?v=1080" type="video/mp4">
+  <source src="./media/campus-wide.mp4?v=1080" type="video/mp4">
  </video>
  <div class="loadInfo">
   <div class="loadHeading" aria-hidden="true">
@@ -151,5 +151,6 @@
   <button id="retry" class="primary" hidden>Try again</button>
  </div>
 </div>
+<script type="module">import './src/loadingVideo.js'</script>
 <script type="module" src="./src/main.js"></script>
 </body></html>
